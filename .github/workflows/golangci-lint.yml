@@ -19,18 +19,23 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.27.4"
           cache: false
 
+      # goinstall builds golangci-lint with the installed Go, which must be at
+      # least the go.mod version. v2.11.4 cannot read Go 1.27 export data, so
+      # v2.15.0 (built against Go 1.27) is required.
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:
           version: v2.15.0
+          install-mode: goinstall
           args: --timeout=5m
 
       - name: golangci-lint (start module)
         uses: golangci/golangci-lint-action@v7
         with:
           version: v2.15.0
+          install-mode: goinstall
           args: --timeout=5m
           working-directory: start

@@ -2,6 +2,9 @@ package start
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 
@@ -17,7 +20,11 @@ func (r *dockerRuntime) DesiredConfig(ctx context.Context, svc *ServiceContext) 
 	if spec == nil {
 		return nil, fmt.Errorf("service %s has no docker runtime", svc.Name)
 	}
-	svc.Host = r.daemonHost(ctx)
+	host, err := r.daemonHost(ctx)
+	if err != nil {
+		return nil, err
+	}
+	svc.Host = host
 	if spec.DataPath == "" {
 		if svc.Opts.VolumeMode != "" {
 			return nil, fmt.Errorf("service %s does not define a docker data volume", svc.Name)
@@ -25,7 +32,6 @@ func (r *dockerRuntime) DesiredConfig(ctx context.Context, svc *ServiceContext) 
 	} else if svc.Opts.VolumeMode == "" {
 		return nil, fmt.Errorf("docker volume mode was not resolved for %s", svc.Name)
 	}
-	var err error
 	switch {
 	case spec.ResolveVersion && svc.Tag != "":
 	case spec.ResolveVersion:
@@ -47,10 +53,29 @@ func (r *dockerRuntime) DesiredConfig(ctx context.Context, svc *ServiceContext) 
 	if err != nil {
 		return nil, err
 	}
+	if spec.Dockerfile != "" {
+		if !version.LooksLikeExactVersion(svc.Version) {
+			return nil, fmt.Errorf("building the %s image requires an exact version, got %q", svc.Name, svc.Version)
+		}
+		image += fmt.Sprintf(":%x", sha256.Sum256([]byte(svc.Version+"\x00"+spec.Dockerfile)))
+	}
 	config := &state.EffectiveConfig{
 		Runtime: string(RuntimeDocker), Version: svc.Version, Image: image,
 		Parameters: cloneStrings(svc.Opts.Parameters), Ports: configuredPorts(svc),
 		Bind: dockerBindAddress(svc),
+	}
+	for path, content := range spec.Files {
+		rendered, err := render("docker.files."+path, content, data)
+		if err != nil {
+			return nil, err
+		}
+		if rendered == "" {
+			continue
+		}
+		if config.Files == nil {
+			config.Files = map[string]string{}
+		}
+		config.Files[path] = fileDigest(rendered)
 	}
 	if spec.DataPath != "" {
 		config.Volume = &state.Volume{Mode: string(svc.Opts.VolumeMode), Target: spec.DataPath}
@@ -98,12 +123,21 @@ func (r *dockerRuntime) InspectConfig(ctx context.Context, svc *ServiceContext, 
 	if prior.StartOptions != nil && len(config.Parameters) == 0 {
 		config.Parameters = cloneStrings(prior.StartOptions.Parameters)
 	}
+	managedPorts := config.Ports
 	config.Ports = map[string]int{}
 	if res.Container.Config != nil {
 		config.Image = res.Container.Config.Image
 	}
+	ports := configuredPorts(svc)
 	for _, port := range svc.Spec.Ports {
-		key := fmt.Sprintf("%d/%s", port.Port, protocol(port.Protocol))
+		containerPort := port.Port
+		if svc.Spec.Docker.MatchHostPorts {
+			containerPort = ports[port.Name]
+			if managedPort := managedPorts[port.Name]; managedPort != 0 {
+				containerPort = managedPort
+			}
+		}
+		key := fmt.Sprintf("%d/%s", containerPort, protocol(port.Protocol))
 		for exposed, bindings := range res.Container.HostConfig.PortBindings {
 			if exposed.String() != key || len(bindings) == 0 {
 				continue
@@ -140,6 +174,15 @@ func (r *dockerRuntime) InspectConfig(ctx context.Context, svc *ServiceContext, 
 		}
 	}
 	return config, nil
+}
+
+// fileDigest is a change-detection fingerprint of rendered file content, which
+// may embed credentials. It is an HMAC rather than a bare hash: it is never
+// used to store or verify passwords.
+func fileDigest(content string) string {
+	mac := hmac.New(sha256.New, []byte("deps-start-file-digest"))
+	mac.Write([]byte(content))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func dockerBindAddress(svc *ServiceContext) string {

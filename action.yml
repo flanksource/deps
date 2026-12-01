@@ -69,9 +69,12 @@ runs:
       id: cache-tools
       uses: actions/cache@v4
       with:
+        # Installed tools only: a started service's state under services/ belongs to the run that
+        # started it, and a later run restoring it takes another process with its PID for it.
         path: |
           ${{ steps.cache-paths.outputs.tools-dir }}
           ${{ steps.cache-paths.outputs.deps-cache }}
+          !${{ steps.cache-paths.outputs.deps-cache }}/services
         key: >-
           deps-tools-${{ runner.os }}-${{ runner.arch }}-
           ${{ hashFiles(inputs.tools) }}
@@ -216,7 +219,7 @@ runs:
         while IFS= read -r SERVICE_NAME; do
           while IFS= read -r FIELD; do
             case "$FIELD" in
-              bind|data_dir|namespace|parameters|port|runtime|update|version|volume_mode|wait_timeout)
+              bind|data_dir|namespace|instance_id|parameters|ports|port|runtime|update|version|volume_mode|wait_timeout)
                 ;;
               *)
                 echo "unsupported option for $SERVICE_NAME: $FIELD" >&2
@@ -245,12 +248,16 @@ runs:
           done < <(printf '%s\n' "$SERVICES_INPUT" | SERVICE_NAME="$SERVICE_NAME" yq -r '
             .[strenv(SERVICE_NAME)] // {} |
             (
-              to_entries | .[] | select(.key != "parameters") |
+              to_entries | .[] | select(.key != "parameters" and .key != "ports") |
               "--" + (.key | sub("_"; "-")) + "=" + (.value | tostring)
             ),
             (
               .parameters // {} | to_entries | .[] |
               "--" + .key + "=" + (.value | tostring)
+            ),
+            (
+              .ports // {} | to_entries | .[] |
+              "--ports=" + .key + "=" + (.value | tostring)
             )
           ')
 
