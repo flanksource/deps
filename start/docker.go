@@ -81,7 +81,7 @@ func (r *dockerRuntime) Start(ctx context.Context, svc *ServiceContext) (*state.
 	if err != nil {
 		return nil, err
 	}
-	data := templateData(svc, fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc)), "")
+	data := templateData(svc, primaryAddress(svc), "")
 
 	name := containerName(svc.Name, svc.Opts.InstanceID)
 	id, running, created, err := r.ensureContainer(ctx, svc, data, desired, name)
@@ -151,6 +151,11 @@ func (r *dockerRuntime) ensureContainer(ctx context.Context, svc *ServiceContext
 			return "", false, false, configErr
 		}
 		if existing.Labels[managedConfigLabel] != encoded {
+			if svc.Spec.Docker.Dockerfile != "" {
+				if buildErr := ensureDockerImage(ctx, docker, svc, desired.Image); buildErr != nil {
+					return "", false, false, buildErr
+				}
+			}
 			if _, removeErr := docker.ContainerRemove(ctx, existing.ID, mobyclient.ContainerRemoveOptions{Force: true}); removeErr != nil {
 				return "", false, false, fmt.Errorf("failed to replace unmanaged container %s: %w", name, removeErr)
 			}
@@ -217,11 +222,8 @@ func (r *dockerRuntime) runOptions(svc *ServiceContext, data map[string]any, des
 	// bind loopback-only for a local daemon unless an explicit bind address
 	// is set; a remote daemon must expose on all interfaces to be reachable
 	var bindIP netip.Addr
-	bind := svc.Opts.BindAddress
-	if bind == "" && (svc.Host == "" || svc.Host == "localhost") {
-		bind = "127.0.0.1"
-	}
-	if bind != "" && bind != "0.0.0.0" {
+	bind := dockerBindAddress(svc)
+	if bind != "0.0.0.0" {
 		if bindIP, err = netip.ParseAddr(bind); err != nil {
 			return nil, fmt.Errorf("invalid bind address %q: %w", bind, err)
 		}
@@ -265,6 +267,13 @@ func (r *dockerRuntime) runOptions(svc *ServiceContext, data map[string]any, des
 		}
 	}
 
+	// Exported files are written once at readiness; an automatic restart would
+	// regenerate them in the container and leave the host copies stale.
+	restartPolicy := mobycontainer.RestartPolicyUnlessStopped
+	if len(spec.ExportFiles) > 0 {
+		restartPolicy = mobycontainer.RestartPolicyDisabled
+	}
+
 	opts := []sdkcontainer.ContainerCustomizer{
 		sdkcontainer.WithImage(desired.Image),
 		sdkcontainer.WithName(name),
@@ -276,7 +285,7 @@ func (r *dockerRuntime) runOptions(svc *ServiceContext, data map[string]any, des
 			hc.Binds = binds
 			hc.Tmpfs = tmpfs
 			hc.Privileged = spec.Privileged
-			hc.RestartPolicy = mobycontainer.RestartPolicy{Name: mobycontainer.RestartPolicyUnlessStopped}
+			hc.RestartPolicy = mobycontainer.RestartPolicy{Name: restartPolicy}
 		}),
 	}
 	for path, content := range spec.Files {
@@ -284,7 +293,7 @@ func (r *dockerRuntime) runOptions(svc *ServiceContext, data map[string]any, des
 		if err != nil {
 			return nil, err
 		}
-		if rendered == "" {
+		if rendered == "" && desired.Files[path] == "" {
 			continue
 		}
 		if sum := fileDigest(rendered); sum != desired.Files[path] {

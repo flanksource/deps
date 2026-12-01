@@ -36,7 +36,10 @@ func styleCmdName(s string) string {
 func serviceHelp(name string, spec *types.ServiceSpec) string {
 	versionHelp := fmt.Sprintf("Pin a version with %s@<version> (same constraint semantics as deps install).", name)
 	if spec.Docker != nil && spec.Docker.Dockerfile != "" {
-		versionHelp = fmt.Sprintf("Use %s@<version> to build an exact release. Default: %s.", name, spec.Docker.DefaultVersion)
+		versionHelp = fmt.Sprintf("Use %s@<version> to build an exact release.", name)
+		if spec.Docker.DefaultVersion != "" && !spec.Docker.ResolveVersion {
+			versionHelp += fmt.Sprintf(" Default: %s.", spec.Docker.DefaultVersion)
+		}
 	}
 	t := api.Text{}.
 		Add(icons.Play).Space().Append(name, "font-bold").

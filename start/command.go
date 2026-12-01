@@ -47,7 +47,7 @@ func (r *commandRuntime) Start(ctx context.Context, svc *ServiceContext) (*state
 		return nil, err
 	}
 
-	data := templateData(svc, fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc)), "")
+	data := templateData(svc, primaryAddress(svc), "")
 	env, err := renderHostEnv(svc, "command.env", spec.Env, data)
 	if err != nil {
 		return nil, err

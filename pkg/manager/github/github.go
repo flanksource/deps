@@ -702,7 +702,7 @@ func (m *GitHubReleaseManager) resolveViaGoGitHub(ctx context.Context, pkg types
 			}
 
 			filtered, filterErr := manager.FilterAssetsByPlatform(assets, plat.OS, plat.Arch)
-			if filterErr == nil && len(filtered) == 1 {
+			if filterErr == nil && len(filtered) == 1 && len(pkg.AssetPatterns) == 0 {
 				downloadURL = filtered[0].DownloadURL
 				isArchive = isArchiveFile(filtered[0].Name)
 				assetSHA256 = filtered[0].SHA256
@@ -1150,6 +1150,9 @@ func (m *GitHubReleaseManager) handleRateLimitFallback(ctx context.Context, pkg 
 		tag, tagErr := ResolveLatestTagViaRedirect(ctx, parts[0], parts[1])
 		if tagErr != nil {
 			return nil, fmt.Errorf("rate limited and could not resolve a concrete version for fallback: %w", originalErr)
+		}
+		if version == "stable" && versionpkg.IsPrerelease(versionpkg.Normalize(tag)) {
+			return nil, fmt.Errorf("rate limited and the latest release %s is a prerelease, which does not satisfy stable: %w", tag, originalErr)
 		}
 		resolution, err = m.buildDeterministicResolution(pkg, versionpkg.Normalize(tag), tag, plat)
 	} else {

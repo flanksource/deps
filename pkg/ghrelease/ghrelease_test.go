@@ -75,13 +75,13 @@ var _ = Describe("Install", func() {
 	})
 
 	It("downloads the pinned tag's asset and extracts the binary from a nested archive path", func() {
-		assets["/"+repo+"/releases/download/v1.2.3/tool-v1.2.3.tar.gz"] = tarGz("tool", payload)
+		assets["/"+repo+"/releases/download/v1.2.3/tool-v1.2.3.tar.gz"] = tarGz("tool"+exeSuffix(), payload)
 		request.Version = "1.2.3"
 
 		path, err := Install(context.Background(), request)
 
 		Expect(err).ToNot(HaveOccurred())
-		Expect(path).To(Equal(filepath.Join(request.BinDir, "tool")))
+		Expect(path).To(Equal(filepath.Join(request.BinDir, "tool"+exeSuffix())))
 		Expect(os.ReadFile(path)).To(Equal([]byte(payload)))
 		info, err := os.Stat(path)
 		Expect(err).ToNot(HaveOccurred())
@@ -89,7 +89,7 @@ var _ = Describe("Install", func() {
 	})
 
 	It("resolves latest through the releases redirect", func() {
-		assets["/"+repo+"/releases/download/v2.0.0/tool-v2.0.0.tar.gz"] = tarGz("tool", payload)
+		assets["/"+repo+"/releases/download/v2.0.0/tool-v2.0.0.tar.gz"] = tarGz("tool"+exeSuffix(), payload)
 		request.Version = "latest"
 
 		path, err := Install(context.Background(), request)
@@ -100,7 +100,7 @@ var _ = Describe("Install", func() {
 
 	It("extracts from a zip asset", func() {
 		request.Assets = map[string]string{platformKey: "tool-{{.tag}}.zip"}
-		assets["/"+repo+"/releases/download/v1.0.0/tool-v1.0.0.zip"] = zipFile("bin/tool", payload)
+		assets["/"+repo+"/releases/download/v1.0.0/tool-v1.0.0.zip"] = zipFile("bin/tool"+exeSuffix(), payload)
 		request.Version = "v1.0.0"
 
 		path, err := Install(context.Background(), request)
@@ -117,7 +117,7 @@ var _ = Describe("Install", func() {
 			return repo + "\n" + tag + "\ntool-" + tag + ".tar.gz\n"
 		}
 		seed := func(stamp *string) {
-			existing = filepath.Join(request.BinDir, "tool")
+			existing = filepath.Join(request.BinDir, "tool"+exeSuffix())
 			stampPath = filepath.Join(request.BinDir, ".tool.ghrelease")
 			Expect(os.WriteFile(existing, []byte(oldBinary), 0o755)).To(Succeed())
 			if stamp != nil {
@@ -138,7 +138,7 @@ var _ = Describe("Install", func() {
 
 		It("is replaced when it has no stamp", func() {
 			seed(nil)
-			assets["/"+repo+"/releases/download/v1.2.3/tool-v1.2.3.tar.gz"] = tarGz("tool", payload)
+			assets["/"+repo+"/releases/download/v1.2.3/tool-v1.2.3.tar.gz"] = tarGz("tool"+exeSuffix(), payload)
 			request.Version = "1.2.3"
 
 			path, err := Install(context.Background(), request)
@@ -151,7 +151,7 @@ var _ = Describe("Install", func() {
 		It("is replaced and restamped when the stamp is for another version", func() {
 			stamp := stampFor("v1.0.0")
 			seed(&stamp)
-			assets["/"+repo+"/releases/download/v1.2.3/tool-v1.2.3.tar.gz"] = tarGz("tool", payload)
+			assets["/"+repo+"/releases/download/v1.2.3/tool-v1.2.3.tar.gz"] = tarGz("tool"+exeSuffix(), payload)
 			request.Version = "1.2.3"
 
 			path, err := Install(context.Background(), request)
@@ -171,7 +171,7 @@ var _ = Describe("Install", func() {
 			Expect(os.ReadFile(path)).To(Equal([]byte(oldBinary)))
 
 			latest = "v3.0.0"
-			assets["/"+repo+"/releases/download/v3.0.0/tool-v3.0.0.tar.gz"] = tarGz("tool", payload)
+			assets["/"+repo+"/releases/download/v3.0.0/tool-v3.0.0.tar.gz"] = tarGz("tool"+exeSuffix(), payload)
 			path, err = Install(context.Background(), request)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(os.ReadFile(path)).To(Equal([]byte(payload)))
@@ -207,6 +207,6 @@ var _ = Describe("Install", func() {
 
 		_, err := Install(context.Background(), request)
 
-		Expect(err).To(MatchError(ContainSubstring(`"tool" not found in tool-v1.2.3.tar.gz`)))
+		Expect(err).To(MatchError(ContainSubstring(`"tool` + exeSuffix() + `" not found in tool-v1.2.3.tar.gz`)))
 	})
 })

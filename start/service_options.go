@@ -1,10 +1,13 @@
 package start
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/flanksource/deps/pkg/types"
 )
@@ -25,6 +28,11 @@ func validateServiceOptions(spec types.ServiceSpec, options Options) error {
 	if port, ok := options.Ports[primary.Name]; ok && options.Port != 0 && port != options.Port {
 		return fmt.Errorf("conflicting primary port overrides")
 	}
+	if _, ok := spec.Parameters["ldif-file"]; ok {
+		if ldif := options.Parameters["ldif-file"]; !filepath.IsAbs(ldif) {
+			return fmt.Errorf("parameter ldif-file must be a non-empty absolute path, got %q", ldif)
+		}
+	}
 	enabled, _ := strconv.ParseBool(options.Parameters["tls"])
 	if !enabled {
 		return nil
@@ -33,10 +41,41 @@ func validateServiceOptions(spec types.ServiceSpec, options Options) error {
 	if !filepath.IsAbs(dir) {
 		return fmt.Errorf("tls-dir must be an absolute certificate directory")
 	}
-	for _, name := range []string{"ca.crt", "server.crt", "server.key", "server.pem", "client.crt", "client.key", "client.pem"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+	if spec.Docker == nil {
+		return nil
+	}
+	for target := range spec.Docker.Files {
+		if !strings.HasPrefix(target, "/tls/") {
+			continue
+		}
+		name := strings.TrimPrefix(target, "/tls/")
+		if err := validateTLSFile(dir, name); err != nil {
 			return fmt.Errorf("TLS certificate %s: %w", name, err)
 		}
+	}
+	return nil
+}
+
+func validateTLSFile(dir, name string) error {
+	path := filepath.Join(dir, name)
+	switch {
+	case name == "ca.crt":
+		pem, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !x509.NewCertPool().AppendCertsFromPEM(pem) {
+			return fmt.Errorf("%s contains no PEM certificate", path)
+		}
+	case strings.HasSuffix(name, ".crt"):
+		_, err := tls.LoadX509KeyPair(path, filepath.Join(dir, strings.TrimSuffix(name, ".crt")+".key"))
+		return err
+	case strings.HasSuffix(name, ".pem"):
+		_, err := tls.LoadX509KeyPair(path, path)
+		return err
+	default:
+		_, err := os.Stat(path)
+		return err
 	}
 	return nil
 }

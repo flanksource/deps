@@ -21,7 +21,7 @@ func (r *dockerRuntime) exportFiles(ctx context.Context, svc *ServiceContext, id
 	if err != nil {
 		return err
 	}
-	data := templateData(svc, fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc)), "")
+	data := templateData(svc, primaryAddress(svc), "")
 	for name, tmpl := range svc.Spec.Docker.ExportFiles {
 		if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
 			return fmt.Errorf("docker export filename %q must be a filename under the service run directory", name)

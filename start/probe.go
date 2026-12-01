@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -208,7 +209,7 @@ func portGate(svc *ServiceContext) (probeStage, bool) {
 	if _, ok := svc.Spec.PrimaryPort(); !ok {
 		return probeStage{}, false
 	}
-	addr := fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc))
+	addr := primaryAddress(svc)
 	return probeStage{desc: "tcp " + addr, check: func() bool { return tcpProbe(addr) }}, true
 }
 
@@ -243,10 +244,10 @@ func buildProbe(ctx context.Context, hc types.HealthCheck, host string, port int
 			check: func() bool { return watch.execProbe(ctx, hc.Exec) },
 		}, nil
 	case hc.HTTP != "":
-		url := fmt.Sprintf("http://%s:%d%s", host, port, hc.HTTP)
+		url := fmt.Sprintf("http://%s%s", net.JoinHostPort(host, strconv.Itoa(port)), hc.HTTP)
 		return probeStage{desc: url, check: func() bool { return httpProbe(url) }}, nil
 	default:
-		addr := fmt.Sprintf("%s:%d", host, port)
+		addr := net.JoinHostPort(host, strconv.Itoa(port))
 		return probeStage{desc: "tcp " + addr, check: func() bool { return tcpProbe(addr) }}, nil
 	}
 }

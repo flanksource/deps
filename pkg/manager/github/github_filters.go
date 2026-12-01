@@ -145,7 +145,11 @@ func filtersTargetNonBinary(filters []string) bool {
 // isPrerelease reports a release flagged a prerelease or versioned like one: a release such as
 // nodejs/node's v27.0.0-alpha.0.1.1 can be published without the flag.
 func isPrerelease(release restRelease) bool {
-	return release.Prerelease || versionpkg.IsPrerelease(release.TagName)
+	tag := release.TagName
+	if i := strings.LastIndex(tag, "/"); i >= 0 {
+		tag = tag[i+1:]
+	}
+	return release.Prerelease || versionpkg.IsPrerelease(tag)
 }
 
 func filterReleaseCandidates(releases []restRelease, stableOnly bool, filters []string, limit int) []restRelease {

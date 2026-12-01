@@ -104,14 +104,12 @@ services:
                 - '{{if index .parameters "tls"}}/tls/ca.crt{{end}}'
                 - '{{if index .parameters "tls"}}--tls-auth-clients{{end}}'
                 - '{{if index .parameters "tls"}}{{if index .parameters "tls-auth-clients"}}yes{{else}}no{{end}}{{end}}'
-            files: &tlsFiles
+            files: &redisTLSFiles
                 /tls/ca.crt: '{{if index .parameters "tls"}}{{readFile (printf "%s/ca.crt" (index .parameters "tls-dir"))}}{{end}}'
                 /tls/server.crt: '{{if index .parameters "tls"}}{{readFile (printf "%s/server.crt" (index .parameters "tls-dir"))}}{{end}}'
                 /tls/server.key: '{{if index .parameters "tls"}}{{readFile (printf "%s/server.key" (index .parameters "tls-dir"))}}{{end}}'
-                /tls/server.pem: '{{if index .parameters "tls"}}{{readFile (printf "%s/server.pem" (index .parameters "tls-dir"))}}{{end}}'
                 /tls/client.crt: '{{if index .parameters "tls"}}{{readFile (printf "%s/client.crt" (index .parameters "tls-dir"))}}{{end}}'
                 /tls/client.key: '{{if index .parameters "tls"}}{{readFile (printf "%s/client.key" (index .parameters "tls-dir"))}}{{end}}'
-                /tls/client.pem: '{{if index .parameters "tls"}}{{readFile (printf "%s/client.pem" (index .parameters "tls-dir"))}}{{end}}'
             data_path: /data
             health: {exec: ["valkey-cli", '-a', '{{.password}}', '{{if index .parameters "tls"}}--tls{{end}}', '{{if index .parameters "tls"}}--cacert{{end}}', '{{if index .parameters "tls"}}/tls/ca.crt{{end}}', '{{if index .parameters "tls"}}--cert{{end}}', '{{if index .parameters "tls"}}/tls/client.crt{{end}}', '{{if index .parameters "tls"}}--key{{end}}', '{{if index .parameters "tls"}}/tls/client.key{{end}}', ping], timeout: 60s}
         helm:
@@ -136,7 +134,7 @@ services:
         docker:
             image: 'redis:{{.version}}'
             args: *redisTLSArgs
-            files: *tlsFiles
+            files: *redisTLSFiles
             data_path: /data
             health:
                 exec: [redis-cli, -a, '{{.password}}', '{{if index .parameters "tls"}}--tls{{end}}', '{{if index .parameters "tls"}}--cacert{{end}}', '{{if index .parameters "tls"}}/tls/ca.crt{{end}}', '{{if index .parameters "tls"}}--cert{{end}}', '{{if index .parameters "tls"}}/tls/client.crt{{end}}', '{{if index .parameters "tls"}}--key{{end}}', '{{if index .parameters "tls"}}/tls/client.key{{end}}', ping]
@@ -152,7 +150,10 @@ services:
             image: 'mongo:{{.version}}'
             env: {MONGO_INITDB_ROOT_USERNAME: '{{.username}}', MONGO_INITDB_ROOT_PASSWORD: '{{.password}}'}
             data_path: /data/db
-            files: *tlsFiles
+            files:
+                /tls/ca.crt: '{{if index .parameters "tls"}}{{readFile (printf "%s/ca.crt" (index .parameters "tls-dir"))}}{{end}}'
+                /tls/server.pem: '{{if index .parameters "tls"}}{{readFile (printf "%s/server.pem" (index .parameters "tls-dir"))}}{{end}}'
+                /tls/client.pem: '{{if index .parameters "tls"}}{{readFile (printf "%s/client.pem" (index .parameters "tls-dir"))}}{{end}}'
             args:
                 - --bind_ip_all
                 - '{{if index .parameters "tls"}}--tlsMode{{end}}'

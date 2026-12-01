@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"crypto/rand"
 	"fmt"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -23,6 +25,11 @@ func hostPort(svc *ServiceContext) int {
 		return port
 	}
 	return primary.Port
+}
+
+// primaryAddress returns host:port of the primary port, bracketing IPv6 hosts.
+func primaryAddress(svc *ServiceContext) string {
+	return net.JoinHostPort(svc.serviceHost(), strconv.Itoa(hostPort(svc)))
 }
 
 // bindAddress returns the address services listen on, default loopback.
@@ -122,8 +129,7 @@ func BuildConnection(svc *ServiceContext, st *state.State, kind RuntimeKind) (mo
 		return buildHelmConnection(svc, st)
 	}
 
-	host := fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc))
-	data := templateData(svc, host, "")
+	data := templateData(svc, primaryAddress(svc), "")
 	url, err := render("url", svc.Spec.URL, data)
 	if err != nil {
 		return models.Connection{}, err
@@ -158,10 +164,12 @@ func buildHelmConnection(svc *ServiceContext, st *state.State) (models.Connectio
 		return models.Connection{}, err
 	}
 	port := svcRef.Port
-	if svc.Opts.Port != 0 {
+	primary, _ := svc.Spec.PrimaryPort()
+	if named := svc.Opts.Ports[primary.Name]; svc.Opts.Port != 0 {
 		port = svc.Opts.Port
+	} else if named != 0 {
+		port = named
 	} else if port == 0 {
-		primary, _ := svc.Spec.PrimaryPort()
 		port = primary.Port
 	}
 

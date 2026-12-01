@@ -11,6 +11,7 @@ steps:
       fakeGcs:
         deps: fake-gcs-server
         runtime: docker
+        volume_mode: ephemeral
       azurite:
         deps: azurite
         runtime: docker

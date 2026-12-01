@@ -21,9 +21,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 )
 
 const defaultBaseURL = "https://github.com"
+
+// installLocks serialises installs per target within a process.
+var installLocks sync.Map
 
 // Request describes one binary to install.
 type Request struct {
@@ -65,6 +69,9 @@ func Install(ctx context.Context, req Request) (string, error) {
 	asset := strings.ReplaceAll(pattern, "{{.tag}}", tag)
 	stamp := req.stamp(tag, asset)
 	stampPath := filepath.Join(req.BinDir, "."+req.Binary+".ghrelease")
+	lock, _ := installLocks.LoadOrStore(target, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
 	if current, err := installedMatches(target, stampPath, stamp); err != nil {
 		return "", err
 	} else if current {
@@ -77,6 +84,9 @@ func Install(ctx context.Context, req Request) (string, error) {
 	defer func() { _ = os.Remove(archive) }()
 	if err := os.MkdirAll(req.BinDir, 0o755); err != nil {
 		return "", fmt.Errorf("ghrelease: create %s: %w", req.BinDir, err)
+	}
+	if err := os.Remove(stampPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("ghrelease: invalidate stamp %s: %w", stampPath, err)
 	}
 	if err := extractBinary(archive, asset, req.Binary+exeSuffix(), target); err != nil {
 		return "", err

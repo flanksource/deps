@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/netip"
 	"strconv"
 
 	cerrdefs "github.com/containerd/errdefs"
@@ -48,7 +49,7 @@ func (r *dockerRuntime) DesiredConfig(ctx context.Context, svc *ServiceContext) 
 			return nil, err
 		}
 	}
-	data := templateData(svc, fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc)), "")
+	data := templateData(svc, primaryAddress(svc), "")
 	image, err := render("docker.image", spec.Image, data)
 	if err != nil {
 		return nil, err
@@ -189,8 +190,16 @@ func dockerBindAddress(svc *ServiceContext) string {
 	if svc.Opts.BindAddress != "" {
 		return svc.Opts.BindAddress
 	}
-	if svc.Host == "" || svc.Host == "localhost" {
+	if isLocalHost(svc.Host) {
 		return "127.0.0.1"
 	}
 	return "0.0.0.0"
+}
+
+func isLocalHost(host string) bool {
+	if host == "" || host == "localhost" {
+		return true
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.IsLoopback()
 }

@@ -101,6 +101,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
+        with:
+          go-version-file: start/go.mod
+
+      - name: Verify start module builds standalone
+        env:
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          git checkout --detach "v${VERSION}"
+          cd start
+          GOWORK=off go build ./...
+
       - name: Tag start submodule
         env:
           VERSION: ${{ needs.create-release.outputs.version }}

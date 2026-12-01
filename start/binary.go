@@ -139,7 +139,12 @@ func persistMetrics(stateDir, name string, sup *exec.SupervisedProcess) {
 			Restarts:   sup.Restarts(),
 			SampledAt:  time.Now(),
 		}
-		_ = st.Save(stateDir)
+		latest, err := state.Load(stateDir, name)
+		if err != nil || latest.SupervisorPID != os.Getpid() || !latest.StartedAt.Equal(st.StartedAt) {
+			continue // a restart rewrote PID and StartedAt since the load; saving would pair the new PID with the old start time
+		}
+		latest.PID, latest.Resources = st.PID, st.Resources
+		_ = latest.Save(stateDir)
 	}
 }
 
