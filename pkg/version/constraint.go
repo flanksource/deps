@@ -2,6 +2,7 @@ package version
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -157,16 +158,16 @@ func FilterVersions(versions []string, constraint Constraint) []string {
 	return filtered
 }
 
+// prereleaseWord matches a prerelease marker as a whole word, so build metadata such as
+// "+archive" is not mistaken for "rc" while "1.0.0rc1" and "+1-ea-beta" still match.
+var prereleaseWord = regexp.MustCompile(`(?i)(^|[^a-z])(alpha|beta|rc|pre|preview|dev|nightly|snapshot)([^a-z]|$)`)
+
 // IsPrerelease checks if a version is a pre-release
 func IsPrerelease(version string) bool {
-	// Always check for prerelease patterns in the version string
+	// Always check for prerelease markers in the version string
 	// This catches cases like "17.0.18+1-ea-beta" where semver treats "+1-ea-beta" as build metadata
-	lower := strings.ToLower(version)
-	prereleaseParts := []string{"alpha", "beta", "rc", "pre", "dev", "nightly", "snapshot"}
-	for _, part := range prereleaseParts {
-		if strings.Contains(lower, part) {
-			return true
-		}
+	if prereleaseWord.MatchString(version) {
+		return true
 	}
 
 	// Also check semver's prerelease field for standard semver prereleases like "1.0.0-beta.1"

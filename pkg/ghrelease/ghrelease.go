@@ -69,9 +69,13 @@ func Install(ctx context.Context, req Request) (string, error) {
 	asset := strings.ReplaceAll(pattern, "{{.tag}}", tag)
 	stamp := req.stamp(tag, asset)
 	stampPath := filepath.Join(req.BinDir, "."+req.Binary+".ghrelease")
-	lock, _ := installLocks.LoadOrStore(target, &sync.Mutex{})
-	lock.(*sync.Mutex).Lock()
-	defer lock.(*sync.Mutex).Unlock()
+	lock, _ := installLocks.LoadOrStore(target, make(chan struct{}, 1))
+	select {
+	case lock.(chan struct{}) <- struct{}{}:
+	case <-ctx.Done():
+		return "", fmt.Errorf("ghrelease: wait for install lock on %s: %w", target, ctx.Err())
+	}
+	defer func() { <-lock.(chan struct{}) }()
 	if current, err := installedMatches(target, stampPath, stamp); err != nil {
 		return "", err
 	} else if current {

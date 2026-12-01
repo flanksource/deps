@@ -8,7 +8,7 @@ require (
 	github.com/docker/go-sdk/container v0.1.0-alpha016
 	github.com/flanksource/clicky v1.21.100
 	github.com/flanksource/commons-db v0.1.88
-	github.com/flanksource/deps v1.0.52-0.20261116192909-7d15f95777f7
+	github.com/flanksource/deps v1.0.52-0.20261201101545-405076847529
 	github.com/moby/moby/api v1.52.0
 	github.com/moby/moby/client v0.1.0
 	github.com/onsi/ginkgo/v2 v2.33.1

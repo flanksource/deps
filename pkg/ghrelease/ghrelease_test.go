@@ -85,7 +85,9 @@ var _ = Describe("Install", func() {
 		Expect(os.ReadFile(path)).To(Equal([]byte(payload)))
 		info, err := os.Stat(path)
 		Expect(err).ToNot(HaveOccurred())
-		Expect(info.Mode().Perm() & 0o111).ToNot(BeZero())
+		if runtime.GOOS != "windows" {
+			Expect(info.Mode().Perm() & 0o111).ToNot(BeZero())
+		}
 	})
 
 	It("resolves latest through the releases redirect", func() {
@@ -208,5 +210,19 @@ var _ = Describe("Install", func() {
 		_, err := Install(context.Background(), request)
 
 		Expect(err).To(MatchError(ContainSubstring(`"tool` + exeSuffix() + `" not found in tool-v1.2.3.tar.gz`)))
+	})
+
+	It("stops waiting for a held install lock when the context is cancelled", func() {
+		target := filepath.Join(request.BinDir, "tool"+exeSuffix())
+		lock, _ := installLocks.LoadOrStore(target, make(chan struct{}, 1))
+		lock.(chan struct{}) <- struct{}{}
+		DeferCleanup(func() { <-lock.(chan struct{}) })
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		request.Version = "1.2.3"
+
+		_, err := Install(ctx, request)
+
+		Expect(err).To(MatchError(context.Canceled))
 	})
 })

@@ -346,7 +346,7 @@ func (r *dockerRuntime) Watch(ctx context.Context, svc *ServiceContext, st *stat
 		}
 		svc.Host = host
 	}
-	data := templateData(svc, fmt.Sprintf("%s:%d", svc.serviceHost(), hostPort(svc)), "")
+	data := templateData(svc, primaryAddress(svc), "")
 	return &processWatch{
 		alive:  func() bool { return r.isRunning(ctx, id) },
 		output: func() string { return r.containerLogTail(ctx, id) },

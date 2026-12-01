@@ -52,5 +52,11 @@ var _ = Describe("IsPrerelease", func() {
 		Entry("dev version", "1.0.0-dev", true),
 		Entry("snapshot version", "1.0.0-SNAPSHOT", true),
 		Entry("pre version", "1.0.0-pre", true),
+		Entry("rc without separator", "1.0.0rc1", true),
+		Entry("preview version", "1.0.0-preview.2", true),
+
+		// Prerelease words embedded in other words are not markers
+		Entry("build metadata containing rc", "v1.2.3+archive", false),
+		Entry("build metadata containing pre", "1.2.3+predictable", false),
 	)
 })

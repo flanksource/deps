@@ -153,7 +153,9 @@ func portsLabel(ports []int) string {
 func printReady(name string, info start.ServiceInfo, elapsed time.Duration) {
 	listening := portsLabel(portValues(info.Ports))
 	if u, err := url.Parse(info.Connection.URL); err == nil && len(info.Ports) == 1 && (u.Scheme == "http" || u.Scheme == "https") {
-		listening = u.Redacted()
+		// the URL is printed to a terminal, so drop the username along with the password
+		u.User = nil
+		listening = u.String()
 	}
 	if listening != "" {
 		printAction(icons.Success, "text-green-600", "%s ready on %s (%s)", name, listening, elapsed.Truncate(100*time.Millisecond))

@@ -84,6 +84,21 @@ var _ = Describe("Rate Limit Fallback", func() {
 				Expect(resolution.Version).To(Equal("0.9.0"))
 			})
 
+			DescribeTable("checks a concrete fallback_version against 'stable'",
+				func(fallback string, wantErr bool) {
+					pkg.FallbackVersion = fallback
+					resolution, err := mgr.handleRateLimitFallback(manager.WithStrictChecksum(ctx, false), pkg, "stable", plat, rateLimitErr)
+					if wantErr {
+						Expect(err).To(MatchError(ContainSubstring("does not satisfy stable")))
+						return
+					}
+					Expect(err).ToNot(HaveOccurred())
+					Expect(resolution.Version).To(Equal(fallback))
+				},
+				Entry("rejects a prerelease fallback", "1.2.3-rc.1", true),
+				Entry("accepts a stable fallback", "1.2.3", false),
+			)
+
 			It("should template the latest release's tag, not the word, when 'stable' is requested", func() {
 				previous := gitRefsHTTPClient
 				DeferCleanup(func() { gitRefsHTTPClient = previous })

@@ -1156,6 +1156,9 @@ func (m *GitHubReleaseManager) handleRateLimitFallback(ctx context.Context, pkg 
 		}
 		resolution, err = m.buildDeterministicResolution(pkg, versionpkg.Normalize(tag), tag, plat)
 	} else {
+		if version == "stable" && versionpkg.IsPrerelease(versionpkg.Normalize(versionForTemplate)) {
+			return nil, fmt.Errorf("rate limited and fallback version %s is a prerelease, which does not satisfy stable: %w", versionForTemplate, originalErr)
+		}
 		resolution, err = m.buildFallbackResolution(pkg, versionForTemplate, plat)
 	}
 	if err != nil {

@@ -141,8 +141,8 @@ github.com/flanksource/commons v1.64.2 h1:a23fIOoicqbt+QlaALGhvpwlpFOId7kesVN4M7
 github.com/flanksource/commons v1.64.2/go.mod h1:XauWx50brQc4kK6t9OwK9JVMXy/Aq99mX6w6txASBag=
 github.com/flanksource/commons-db v0.1.88 h1:bQunFuxGSZZ1Q8sYXxiw6NrWpYaCssrmK8lw9KYf4EE=
 github.com/flanksource/commons-db v0.1.88/go.mod h1:cTaoY4dj7CF/q32nyNCUGew7MY8gC/zI0NFIPnoBUBs=
-github.com/flanksource/deps v1.0.52-0.20261116192909-7d15f95777f7 h1:e+UVCq3g1x15qlDq2yqUoTLSByjZXX6fO4QKOcfZFV0=
-github.com/flanksource/deps v1.0.52-0.20261116192909-7d15f95777f7/go.mod h1:DenwXYIS6Im8YpZjUwWmwHJ1WnNMQULmqEM12/TsOD0=
+github.com/flanksource/deps v1.0.52-0.20261201101545-405076847529 h1:9vOPm6Txy1/6dOSLKynBrviE8wnhX/h8T5Qx+1kb9Io=
+github.com/flanksource/deps v1.0.52-0.20261201101545-405076847529/go.mod h1:l3DqkfS6B7Eum/XJbv4lj5zufOJRwgpkEkmnuMEvRSI=
 github.com/flanksource/gomplate/v4 v4.0.3 h1:ahZi6aJNGiDYcEpS1GMbHdEZFIfkwo9DoHcuX0bvYns=
 github.com/flanksource/gomplate/v4 v4.0.3/go.mod h1:/k3/WaWTr4Vfb1JF568R9gVum8enZrdBqv++axw780M=
 github.com/flanksource/is-healthy v1.0.93 h1:hpXkPfMXG+zawNs0HTjc/3ZIjrW7obAPDR/VoTJk59Q=
