@@ -152,10 +152,9 @@ func portsLabel(ports []int) string {
 // printReady reports a service as ready, pointing at the ports it published.
 func printReady(name string, info start.ServiceInfo, elapsed time.Duration) {
 	listening := portsLabel(portValues(info.Ports))
-	if u, err := url.Parse(info.Connection.URL); err == nil && len(info.Ports) == 1 && (u.Scheme == "http" || u.Scheme == "https") {
-		// the URL is printed to a terminal, so drop the username along with the password
-		u.User = nil
-		listening = u.String()
+	if u, err := url.Parse(info.Connection.URL); err == nil && len(info.Ports) == 1 && u.Hostname() != "" &&
+		(u.Scheme == "http" || u.Scheme == "https") {
+		listening = (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
 	}
 	if listening != "" {
 		printAction(icons.Success, "text-green-600", "%s ready on %s (%s)", name, listening, elapsed.Truncate(100*time.Millisecond))

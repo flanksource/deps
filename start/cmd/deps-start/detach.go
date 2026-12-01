@@ -54,7 +54,8 @@ func runDetached(name string, flags *startFlags) error {
 	// otherwise this invocation's, verbatim
 	child := osexec.Command(exe, os.Args[1:]...)
 	child.Env = append(os.Environ(), supervisorEnv+"=1")
-	child.Stdout, child.Stderr = logf, logf
+	// The parent emits the connection on stdout. Capture only the supervisor's stderr.
+	child.Stderr = logf
 	child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 
 	// record where both logs end before spawning, so the tail below shows
