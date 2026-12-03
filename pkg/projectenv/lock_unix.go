@@ -13,12 +13,12 @@ import (
 	"time"
 )
 
-func lockProject(ctx context.Context, store, project string) (*os.File, error) {
+func lockProject(ctx context.Context, appDir, project string) (*os.File, error) {
 	canonical, err := filepath.EvalSymlinks(project)
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(store, ".locks")
+	dir := filepath.Join(appDir, ".deps-locks")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return nil, err
 	}

@@ -232,10 +232,7 @@ func (s *setup) installGradle(ctx context.Context, major int) error {
 		return err
 	}
 	s.record(gradle)
-	if err := os.MkdirAll(s.store, 0755); err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(s.store, "deps-use-*.gradle")
+	file, err := os.CreateTemp("", "deps-use-*.gradle")
 	if err != nil {
 		return err
 	}

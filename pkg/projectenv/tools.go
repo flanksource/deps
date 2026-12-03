@@ -29,6 +29,15 @@ type toolSpec struct {
 	constraint string
 	pattern    *regexp.Regexp
 	args       []string
+	// dir is where the version probe runs; Go reports the toolchain its
+	// GOTOOLCHAIN=auto switching selects for the project there.
+	dir string
+}
+
+// versionedDir is the deps convention for a versioned directory install,
+// {appDir}/{name}{version} (types.Package.FolderName with VersionedFolder).
+func (s *setup) versionedDir(registry, version string) string {
+	return filepath.Join(s.Installer.AppDir, types.Package{Name: registry, VersionedFolder: true}.FolderName(version))
 }
 
 func (s *setup) tool(ctx context.Context, spec toolSpec) (Tool, error) {
@@ -52,25 +61,28 @@ func (s *setup) tool(ctx context.Context, spec toolSpec) (Tool, error) {
 
 func (s *setup) findTool(ctx context.Context, spec toolSpec, constraint depsversion.Constraint) (Tool, bool, error) {
 	paths := filepath.SplitList(s.result.Environment.Path(os.Environ()))
-	managed := filepath.Join(s.store, spec.registry)
-	entries, err := os.ReadDir(managed)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return Tool{}, false, err
-	}
 	var versions []string
-	for _, entry := range entries {
-		if entry.IsDir() && versionPath.MatchString(entry.Name()) && constraint.Check(entry.Name()) {
-			versions = append(versions, entry.Name())
+	if spec.registry != "" {
+		entries, err := os.ReadDir(s.Installer.AppDir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return Tool{}, false, err
+		}
+		for _, entry := range entries {
+			version, ok := strings.CutPrefix(entry.Name(), spec.registry)
+			if ok && entry.IsDir() && versionPath.MatchString(version) && constraint.Check(version) {
+				versions = append(versions, version)
+			}
 		}
 	}
 	if len(versions) != 0 {
-		versions, err = depsversion.SortVersionsDescending(versions)
+		sorted, err := depsversion.SortVersionsDescending(versions)
 		if err != nil {
 			return Tool{}, false, err
 		}
+		versions = sorted
 	}
 	for _, version := range versions {
-		paths = append(paths, filepath.Join(managed, version, "bin"))
+		paths = append(paths, filepath.Join(s.versionedDir(spec.registry, version), "bin"))
 	}
 	for _, dir := range slices.Compact(paths) {
 		if !filepath.IsAbs(dir) {
@@ -102,7 +114,7 @@ func (s *setup) installTool(ctx context.Context, spec toolSpec, constraint depsv
 			requested = "latest"
 		}
 	}
-	inst := s.installer(s.store, s.Config, false)
+	inst := s.installer(s.Installer.AppDir, s.Config, false)
 	preview, err := inst.Preview(spec.registry, requested, &task.Task{})
 	if err != nil {
 		return Tool{}, err
@@ -128,11 +140,11 @@ func (s *setup) installTool(ctx context.Context, spec toolSpec, constraint depsv
 }
 
 func (s *setup) publishTool(ctx context.Context, spec toolSpec, resolved string, constraint depsversion.Constraint, install func(string) error) (Tool, error) {
-	root := filepath.Join(s.store, spec.registry)
+	root := s.Installer.AppDir
 	if err := os.MkdirAll(root, 0755); err != nil {
 		return Tool{}, err
 	}
-	target := filepath.Join(root, resolved)
+	target := s.versionedDir(spec.registry, resolved)
 	targetBinary := filepath.Join(target, "bin", spec.binary)
 	stage, err := os.MkdirTemp(root, ".install-")
 	if err != nil {
@@ -187,7 +199,11 @@ func (s *setup) probe(ctx context.Context, spec toolSpec, binary string) (Tool, 
 	if args == nil {
 		args = []string{"--version"}
 	}
-	command := s.command(ctx, "/", binary, args...)
+	dir := spec.dir
+	if dir == "" {
+		dir = "/"
+	}
+	command := s.command(ctx, dir, binary, args...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		return Tool{}, fmt.Errorf("check %s version at %s: %w: %s", spec.name, binary, err, strings.TrimSpace(string(output)))
