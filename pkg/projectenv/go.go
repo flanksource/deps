@@ -20,9 +20,11 @@ func (s *setup) installGo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.result.Environment.Set["GOTOOLCHAIN"] = "local"
+	// auto lets an installed go satisfy the project by switching to the
+	// toolchain its go.mod asks for, so deps installs Go only when that fails.
+	s.result.Environment.Set["GOTOOLCHAIN"] = "auto"
 	s.result.Environment.Unset = append(s.result.Environment.Unset, "GOROOT")
-	goTool, err := s.tool(ctx, toolSpec{name: "go", registry: "go", constraint: minimum, pattern: goVersionOutput, args: []string{"version"}})
+	goTool, err := s.tool(ctx, toolSpec{name: "go", registry: "go", constraint: minimum, pattern: goVersionOutput, args: []string{"version"}, dir: project.root})
 	if err != nil {
 		return err
 	}

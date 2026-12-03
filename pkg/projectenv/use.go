@@ -80,7 +80,6 @@ type setup struct {
 	Options
 	project project
 	result  Result
-	store   string
 }
 
 func Use(ctx context.Context, opts Options) (Result, error) {
@@ -95,11 +94,13 @@ func Use(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	store, err := filepath.Abs(filepath.Join(opts.Installer.AppDir, "deps-use", runtime.GOOS+"-"+runtime.GOARCH))
-	if err != nil {
+	if opts.Installer.AppDir == "" {
+		return Result{}, fmt.Errorf("deps use requires an app directory")
+	}
+	if opts.Installer.AppDir, err = filepath.Abs(opts.Installer.AppDir); err != nil {
 		return Result{}, err
 	}
-	s := &setup{Options: opts, project: project, store: store, result: Result{
+	s := &setup{Options: opts, project: project, result: Result{
 		ProjectDir: project.root,
 		Tools:      []Tool{},
 		Environment: Environment{
@@ -109,7 +110,7 @@ func Use(ctx context.Context, opts Options) (Result, error) {
 	if s.Output == nil {
 		s.Output = io.Discard
 	}
-	lock, err := lockProject(ctx, store, project.root)
+	lock, err := lockProject(ctx, opts.Installer.AppDir, project.root)
 	if err != nil {
 		return Result{}, err
 	}
