@@ -599,6 +599,161 @@ registry:
             - bin/npm
             - bin/npx
 
+    pnpm:
+        repo: pnpm/pnpm
+        asset_patterns:
+            darwin-amd64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-macos-x64{{else}}pnpm-darwin-x64.tar.gz{{end}}'
+            darwin-arm64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-macos-arm64{{else}}pnpm-darwin-arm64.tar.gz{{end}}'
+            linux-amd64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-linux-x64{{else}}pnpm-linux-x64.tar.gz{{end}}'
+            linux-arm64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-linux-arm64{{else}}pnpm-linux-arm64.tar.gz{{end}}'
+        # Bypass project packageManager pins when checking the installed binary.
+        version_command: 'cd / && exec "$DEPS_VERSION_BINARY" --version'
+        version_regex: '(?m)^(\d+\.\d+\.\d+(?:-[\w.-]+)?)\s*$'
+
+    vitest:
+        manager: npm
+        mode: directory
+        symlinks:
+            - node_modules/.bin/vitest
+        version_command: node_modules/.bin/vitest --version
+        version_regex: 'vitest/(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+
+    gavel:
+        repo: flanksource/gavel
+        asset_patterns:
+            darwin-amd64: gavel_darwin_amd64.tar.gz
+            darwin-arm64: gavel_darwin_arm64.tar.gz
+            linux-amd64: gavel_linux_amd64.tar.gz
+            linux-arm64: gavel_linux_arm64.tar.gz
+        checksum_file: checksums.txt
+        version_command: version
+        version_regex: 'gavel (?:version )?v?(\d+\.\d+\.\d+)'
+        extras:
+            linters:
+                - betterleaks
+                - eslint
+                - golangci-lint
+                - jscpd
+                - markdownlint
+                - oxlint
+                - pyright
+                - react-doctor
+                - ruff
+                - typescript
+                - tsrs
+                - uir
+                - vale
+
+    betterleaks:
+        repo: betterleaks/betterleaks
+        asset_patterns:
+            darwin-amd64: betterleaks_{{.version}}_darwin_x64.tar.gz
+            darwin-arm64: betterleaks_{{.version}}_darwin_arm64.tar.gz
+            linux-amd64: betterleaks_{{.version}}_linux_x64.tar.gz
+            linux-arm64: betterleaks_{{.version}}_linux_arm64.tar.gz
+            windows-amd64: betterleaks_{{.version}}_windows_x64.zip
+            windows-arm64: betterleaks_{{.version}}_windows_arm64.zip
+        checksum_file: checksums.txt
+        version_regex: 'betterleaks version v?(\d+\.\d+\.\d+)'
+
+    eslint:
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/eslint]
+        version_command: node_modules/.bin/eslint --version
+        version_regex: '^v?(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+
+    jscpd:
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/jscpd]
+        version_command: node_modules/.bin/jscpd --version
+        version_regex: '^(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+        # Gavel passes --gitignore, which JSCPD 4 accepts.
+        version_expr: 'version.startsWith("4.")'
+
+    markdownlint:
+        name: markdownlint-cli
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/markdownlint]
+        version_command: node_modules/.bin/markdownlint --version
+        version_regex: '^(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+
+    oxlint:
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/oxlint]
+        version_command: node_modules/.bin/oxlint --version
+        version_regex: 'Version:\s+(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+
+    pyright:
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/pyright]
+        version_command: node_modules/.bin/pyright --version
+        version_regex: 'pyright\s+(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+
+    react-doctor:
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/react-doctor]
+        version_command: node_modules/.bin/react-doctor --version
+        version_regex: '^(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+
+    ruff:
+        repo: astral-sh/ruff
+        asset_patterns:
+            darwin-amd64: ruff-x86_64-apple-darwin.tar.gz
+            darwin-arm64: ruff-aarch64-apple-darwin.tar.gz
+            linux-amd64: ruff-x86_64-unknown-linux-gnu.tar.gz
+            linux-arm64: ruff-aarch64-unknown-linux-gnu.tar.gz
+            windows-amd64: ruff-x86_64-pc-windows-msvc.zip
+            windows-arm64: ruff-aarch64-pc-windows-msvc.zip
+        checksum_file: sha256.sum
+        version_regex: 'ruff\s+(\d+\.\d+\.\d+)'
+
+    typescript: &typescript
+        name: typescript
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/tsc]
+        version_command: node_modules/.bin/tsc --version
+        version_regex: 'Version\s+(\d+\.\d+\.\d+(?:-[\w.-]+)?)'
+        # Gavel's Node adapter uses the JavaScript compiler API through TypeScript 6.
+        version_expr: 'version.matches("^[0-6][.]")'
+
+    tsc: *typescript
+
+    tsrs:
+        manager: npm
+        mode: directory
+        symlinks: [node_modules/.bin/tsrs]
+        version_command: node_modules/.bin/tsrs --version
+        version_regex: '\(tsrs ([^, )]+)'
+
+    uir:
+        repo: flanksource/uir
+        asset_patterns:
+            darwin-amd64: uir_darwin_amd64.tar.gz
+            darwin-arm64: uir_darwin_arm64.tar.gz
+            linux-amd64: uir_linux_amd64.tar.gz
+            linux-arm64: uir_linux_arm64.tar.gz
+        checksum_file: checksums.txt
+        version_regex: 'uir version v?(\d+\.\d+\.\d+)'
+
+    vale:
+        repo: vale-cli/vale
+        asset_patterns:
+            darwin-amd64: vale_{{.version}}_macOS_64-bit.tar.gz
+            darwin-arm64: vale_{{.version}}_macOS_arm64.tar.gz
+            linux-amd64: vale_{{.version}}_Linux_64-bit.tar.gz
+            linux-arm64: vale_{{.version}}_Linux_arm64.tar.gz
+            windows-amd64: vale_{{.version}}_Windows_64-bit.zip
+            windows-arm64: vale_{{.version}}_Windows_arm64.zip
+        checksum_file: vale_{{.version}}_checksums.txt
+        version_regex: 'vale version v?(\d+\.\d+\.\d+)'
+
     go:
         name: go
         repo: golang/go
