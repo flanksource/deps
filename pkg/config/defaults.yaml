@@ -519,12 +519,30 @@ registry:
     maven-apache:
         name: maven
         manager: apache
+        mode: directory
+        versions_url: https://archive.apache.org/dist/maven/maven-3/
+        url_template: https://archive.apache.org/dist/maven/maven-3/{{.version}}/binaries/{{.asset}}
         asset_patterns:
             "*": "apache-maven-{{.version}}-bin.tar.gz"
-        checksum_file: "apache-maven-{{.version}}-bin.tar.gz.sha256"
-        version_command: "--version"
+        checksum_file: "{{.asset}}.sha512"
+        version_command: bin/mvn --version
         version_regex: "Apache Maven (\\d+\\.\\d+\\.\\d+)"
-        binary_path: "apache-maven-{{.version}}/bin/mvn"
+        symlinks:
+            - bin/mvn
+            - maven->bin/mvn
+
+    gradle:
+        repo: gradle/gradle-distributions
+        mode: directory
+        url_template: https://downloads.gradle.org/distributions/{{.asset}}
+        asset_patterns:
+            darwin-*: gradle-{{.version}}-bin.zip
+            linux-*: gradle-{{.version}}-bin.zip
+        checksum_file: 'https://downloads.gradle.org/distributions/{{.asset}}.sha256'
+        version_command: bin/gradle --version
+        version_regex: '(?m)^Gradle (\d+\.\d+(?:\.\d+)?)'
+        symlinks:
+            - bin/gradle
 
     ant:
         name: ant

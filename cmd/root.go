@@ -111,6 +111,9 @@ It can download and install various tools like kubectl, helm, terraform, and mor
 
 		// Apply clicky flags after command line parsing
 		clicky.Flags.UseFlags()
+		if cmd.Name() == "use" {
+			logger.SetOutput(cmd.ErrOrStderr())
+		}
 
 		// Set global platform overrides from CLI flags
 		platform.SetGlobalOverrides(osOverride, archOverride)

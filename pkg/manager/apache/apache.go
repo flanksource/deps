@@ -45,16 +45,19 @@ func (m *ApacheManager) DiscoverVersions(ctx context.Context, pkg types.Package,
 
 	logger.Tracef("Discovering versions for package %s on platform %s: %s", pkg.Name, plat.String(), pkg.URLTemplate)
 
-	url := pkg.URLTemplate
+	url := pkg.VersionsURL
 	if url == "" {
-		url = m.defaultURLTemplate
+		url = pkg.URLTemplate
+		if url == "" {
+			url = m.defaultURLTemplate
+		}
+		var err error
+		url, err = pkg.Template(url, plat, "")
+		if err != nil {
+			return nil, fmt.Errorf("failed to template URL for package %s: %w", pkg.Name, err)
+		}
+		url, _ = filepath.Split(url)
 	}
-	url, err := pkg.Template(url, plat, "")
-	if err != nil {
-		return nil, fmt.Errorf("failed to template URL for package %s: %w", pkg.Name, err)
-	}
-
-	url, _ = filepath.Split(url) // Ignore the filename part
 
 	// Try to discover versions from the directory listing
 	versions, err := m.discoverVersionsFromListing(ctx, pkg, url)

@@ -1,0 +1,13 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+gradle.beforeProject { project ->
+    project.tasks.create('depsUseResolveExternalArtifacts') {
+        doLast {
+            project.configurations.findAll { it.canBeResolved }.each { configuration ->
+                configuration.incoming.artifactView {
+                    componentFilter { it instanceof ModuleComponentIdentifier }
+                }.files.files
+            }
+        }
+    }
+}
