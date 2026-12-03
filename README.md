@@ -249,6 +249,20 @@ No manual cache configuration needed!
 
 ## Usage: CLI
 
+### Set up a project with `deps use`
+
+On macOS and Linux, `deps use` finds the nearest project and its declared workspaces. It provisions the required toolchain and runs the native dependency installer for npm, pnpm, Go, Maven, Gradle, or Python. npm and pnpm install `devDependencies` as well as runtime dependencies, so project-local tools such as Vitest are available in the project shell. Existing lockfiles stay authoritative.
+
+In a terminal, `deps use` opens a subshell in the current working directory with your existing environment plus the project's variables and `PATH` entries. It uses `$SHELL`, with `/bin/sh` as the default. Run `exit` to return to your original shell.
+
+```bash
+deps use
+vitest --version
+exit
+```
+
+Pass a directory to select another project. For scripts and CI, use `deps use --json` to get the selected toolchain paths and versions, `environment.set`, `environment.unset`, and ordered `environment.path_prepend`. Redirected output defaults to JSON. Use `deps use --shell` to export Bash or Zsh commands directly.
+
 ### Install Tools
 
 ```bash

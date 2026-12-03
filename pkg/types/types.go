@@ -41,7 +41,7 @@ type Package struct {
 	Repo string `json:"repo,omitempty" yaml:"repo,omitempty"`
 	// URLTemplate is a template string for direct download URLs with placeholders for {{.os}}, {{.arch}}, {{.version}}, etc.
 	URLTemplate string `json:"url_template,omitempty" yaml:"url_template,omitempty"`
-	// VersionsURL is the URL to fetch available versions (used by url manager)
+	// VersionsURL points to the version index when it differs from the download URL.
 	VersionsURL string `json:"versions_url,omitempty" yaml:"versions_url,omitempty"`
 	// VersionsExpr is a CEL expression to extract structured version data from JSON response (returns array of {version, url?, checksum?, asset?})
 	VersionsExpr string `json:"versions_expr,omitempty" yaml:"versions_expr,omitempty"`
