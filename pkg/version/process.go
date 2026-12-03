@@ -24,7 +24,7 @@ func buildVersionCheckProcess(
 
 	// Check if this is a shell command that needs special handling
 	if isShellCommand {
-		return buildShellProcess(versionCommand, binaryPath, mode, t), nil
+		return buildShellProcess(versionCommand, binaryPath, mode, t)
 	}
 
 	if mode == "directory" {
@@ -38,7 +38,11 @@ func buildVersionCheckProcess(
 }
 
 // buildShellProcess creates a process for shell commands (with pipes, redirects, etc.)
-func buildShellProcess(versionCommand, binaryPath, mode string, t *task.Task) *clickyExec.Process {
+func buildShellProcess(versionCommand, binaryPath, mode string, t *task.Task) (*clickyExec.Process, error) {
+	path, err := filepath.Abs(binaryPath)
+	if err != nil {
+		return nil, err
+	}
 	p := &clickyExec.Process{}
 	p = p.WithTask(t)
 
@@ -47,13 +51,13 @@ func buildShellProcess(versionCommand, binaryPath, mode string, t *task.Task) *c
 	}
 
 	if mode == "directory" {
-		p.Cwd = binaryPath
+		p.Cwd = path
 	}
 
 	p.Cmd = getShellBinary()
 	p.Args = []string{"-c", versionCommand}
 
-	return p
+	return p.WithEnv(map[string]string{"DEPS_VERSION_BINARY": path}), nil
 }
 
 // buildDirectoryModeProcess creates a process for directory mode packages

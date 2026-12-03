@@ -29,7 +29,6 @@ func LoadDefaultConfig() (*types.DepsConfig, error) {
 	if config.Dependencies == nil {
 		config.Dependencies = make(map[string]string)
 	}
-
 	// Apply package defaults
 	for name, pkg := range config.Registry {
 		// Set package name to registry key if not specified
@@ -189,6 +188,9 @@ func mergePackage(defaultPkg, userPkg types.Package) types.Package {
 	}
 	if len(userPkg.AssetPatterns) > 0 {
 		merged.AssetPatterns = userPkg.AssetPatterns
+	}
+	if userPkg.Extras != nil {
+		merged.Extras = userPkg.Extras
 	}
 	if len(userPkg.Extra) > 0 {
 		if merged.Extra == nil {

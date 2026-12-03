@@ -4,6 +4,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/flanksource/deps/pkg/template"
 	"github.com/flanksource/deps/pkg/types"
 	"github.com/flanksource/deps/pkg/version"
 )
@@ -58,6 +59,36 @@ var _ = Describe("Config", func() {
 				Expect(installed).To(Equal(expected))
 			}
 		})
+
+		DescribeTable("registers JavaScript tools with their published version output",
+			func(name, packageManager, output, expected string) {
+				config, err := LoadDefaultConfig()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(config.Registry).To(HaveKey(name))
+				pkg := config.Registry[name]
+				Expect(pkg.Manager).To(Equal(packageManager))
+				installed, err := version.ExtractFromOutput(output, pkg.VersionRegex)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(installed).To(Equal(expected))
+			},
+			Entry("pnpm", "pnpm", "github_release", "10.24.0", "10.24.0"),
+			Entry("Vitest", "vitest", "npm", "vitest/5.1.2 darwin-arm64 node-v24.15.0", "5.1.2"),
+		)
+
+		DescribeTable("matches published pnpm release assets",
+			func(platform, release, assetName string) {
+				config, err := LoadDefaultConfig()
+				Expect(err).NotTo(HaveOccurred())
+				pattern := config.Registry["pnpm"].AssetPatterns[platform]
+				asset, err := template.TemplateString(pattern, map[string]string{"version": release})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(asset).To(Equal(assetName))
+			},
+			Entry("macOS arm64 before v11", "darwin-arm64", "10.24.0", "pnpm-macos-arm64"),
+			Entry("macOS x64 from v11", "darwin-amd64", "11.0.0", "pnpm-darwin-x64.tar.gz"),
+			Entry("Linux x64 before v11", "linux-amd64", "10.24.0", "pnpm-linux-x64"),
+			Entry("Linux arm64 from v11", "linux-arm64", "12.25.1", "pnpm-linux-arm64.tar.gz"),
+		)
 	})
 
 	Describe("Package Defaults", func() {

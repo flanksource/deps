@@ -22,7 +22,7 @@ var (
 )
 
 var installCmd = &cobra.Command{
-	Use:          "install [tool[#asset][@version][+immutable]...]",
+	Use:          "install [tool[extra][#asset][@version][+immutable]...]",
 	Short:        "Install one or more dependencies",
 	SilenceUsage: true,
 	Long: `Install one or more dependencies with optional version specification.
@@ -34,6 +34,7 @@ Examples:
   deps install jq                    # Install jq with default version
   deps install kubectl@v1.28.0       # Install kubectl version v1.28.0
   deps install jq yq@v4.16.2 kind    # Install multiple tools
+  deps install 'gavel[linters]'     # Install Gavel and its linters (requires Node.js and npm on PATH)
   deps install --asset 'cli-linux*' owner/repo
   deps install --release-filter 'v2*' owner/repo
   deps install owner/repo#opensearch@v1.8.0   # Pick the release asset named/prefixed opensearch
@@ -54,9 +55,13 @@ func init() {
 
 func runInstall(cmd *cobra.Command, args []string) error {
 	inst := newCLIInstaller()
+	tools, err := inst.ResolveInstallTools(args)
+	if err != nil {
+		return err
+	}
 
 	// If no arguments provided, install from deps.yaml
-	if len(args) == 0 {
+	if len(tools) == 0 {
 		var installErr error
 		task.StartTask("install", func(ctx flanksourceContext.Context, task *task.Task) (interface{}, error) {
 			installErr = inst.InstallFromConfig(task)
@@ -66,11 +71,6 @@ func runInstall(cmd *cobra.Command, args []string) error {
 			return installErr
 		}
 	} else {
-		// Parse tools and install them
-		tools, err := installer.ParseTools(args)
-		if err != nil {
-			return err
-		}
 		if err := inst.InstallMultiple(tools); err != nil {
 			return err
 		}
@@ -87,7 +87,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		clicky.Infof("🔍 Verifying ....")
 		var verifyErr error
 		task.StartTask("verify", func(ctx flanksourceContext.Context, task *task.Task) (interface{}, error) {
-			verifyErr = runPostInstallCheck(args, task)
+			verifyErr = runPostInstallCheck(tools, task)
 			return nil, verifyErr
 		})
 		return verifyErr
@@ -97,7 +97,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 }
 
 // runPostInstallCheck performs version checks on installed tools
-func runPostInstallCheck(args []string, t *task.Task) error {
+func runPostInstallCheck(tools []installer.ToolSpec, t *task.Task) error {
 	// Use global depsConfig
 	depsConfig := GetDepsConfig()
 	if depsConfig == nil {
@@ -111,17 +111,13 @@ func runPostInstallCheck(args []string, t *task.Task) error {
 
 	// Determine which tools to check
 	var toolsToCheck []string
-	if len(args) == 0 {
+	if len(tools) == 0 {
 		// If installing from config, check all configured tools
 		for tool := range depsConfig.Registry {
 			toolsToCheck = append(toolsToCheck, tool)
 		}
 	} else {
 		// Check only the tools that were installed
-		tools, err := installer.ParseTools(args)
-		if err != nil {
-			return err
-		}
 		for _, tool := range tools {
 			toolsToCheck = append(toolsToCheck, tool.Name)
 		}

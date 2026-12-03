@@ -281,6 +281,8 @@ deps install flanksource/mission-control-plugins#opensearch@712ce23a27c49bcf4bf1
 deps install owner/repo@v1.8.0+immutable
 ```
 
+On macOS and Linux, `deps install pnpm` installs the standalone pnpm binary. `deps install vitest` installs the Vitest CLI and its dependencies using `npm` in the deps application directory. Vitest requires a compatible Node.js version and `npm` on `PATH`. Projects can still declare Vitest as a development dependency so test files can import it.
+
 #### Pinning GitHub releases
 
 A version can be a full 40-character commit SHA. deps finds the tags pointing at that commit (an annotated tag by the commit it peels to) and installs the newest one that has a release. Short SHAs are rejected because they don't name exactly one commit.

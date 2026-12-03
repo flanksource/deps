@@ -83,6 +83,8 @@ type Package struct {
 	WrapperScript string `json:"wrapper_script,omitempty" yaml:"wrapper_script,omitempty"`
 	// Extra contains manager-specific configuration options
 	Extra map[string]interface{} `json:"extra,omitempty" yaml:"extra,omitempty"`
+	// Extras names optional groups of registry packages installed alongside this package.
+	Extras map[string][]string `json:"extras,omitempty" yaml:"extras,omitempty"`
 	// FallbackVersion is used when GitHub API rate limits are reached (defaults to "latest")
 	FallbackVersion string `json:"fallback_version,omitempty" yaml:"fallback_version,omitempty"`
 	// Service describes how to run this package as a long-lived service (consumed by deps-start)

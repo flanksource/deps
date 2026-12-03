@@ -35,6 +35,11 @@ type PackageManager interface {
 	DiscoverVersions(ctx context.Context, pkg types.Package, plat platform.Platform, limit int) ([]types.Version, error)
 }
 
+// latestVersionDiscoverer uses a registry's latest tag instead of semver ordering.
+type latestVersionDiscoverer interface {
+	DiscoverLatestVersion(context.Context, types.Package, platform.Platform) (types.Version, error)
+}
+
 // VersionResolver handles centralized version constraint resolution
 type VersionResolver struct {
 	mgr PackageManager
@@ -50,6 +55,9 @@ func NewResolver(mgr PackageManager) *VersionResolver {
 func (r *VersionResolver) ResolveConstraint(ctx context.Context, pkg types.Package, constraint string, plat platform.Platform) (types.Version, error) {
 	if constraint == "" {
 		return types.Version{}, fmt.Errorf("empty version constraint")
+	}
+	if latest, ok := r.mgr.(latestVersionDiscoverer); ok && constraint == "latest" && pkg.VersionExpr == "" {
+		return latest.DiscoverLatestVersion(ctx, pkg, plat)
 	}
 
 	// Determine optimal limit based on constraint type

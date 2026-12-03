@@ -21,6 +21,7 @@ import (
 	_ "github.com/flanksource/deps/pkg/manager/gitlab"    // Register gitlab manager
 	_ "github.com/flanksource/deps/pkg/manager/golang"    // Register golang manager
 	_ "github.com/flanksource/deps/pkg/manager/maven"     // Register maven manager
+	_ "github.com/flanksource/deps/pkg/manager/npm"       // Register npm manager
 	_ "github.com/flanksource/deps/pkg/manager/omnitruck" // Register omnitruck manager
 	_ "github.com/flanksource/deps/pkg/manager/url"       // Register url manager
 	"github.com/flanksource/deps/pkg/pipeline"
@@ -602,7 +603,11 @@ func (i *Installer) executePackageInstallation(ctx context.Context, name string,
 	if extract.IsSystemInstaller(downloadPath) {
 		finalPath, err = i.handleSystemInstaller(downloadPath, name, t)
 	} else if resolution.IsArchive {
-		finalPath, err = i.handleArchiveInstallation(downloadPath, name, actualVersion, resolution, pkg, t)
+		if preparer, ok := mgr.(manager.ArchivePreparer); ok {
+			finalPath, err = i.installPreparedArchive(ctx, preparer, downloadPath, resolution, t)
+		} else {
+			finalPath, err = i.handleArchiveInstallation(downloadPath, name, actualVersion, resolution, pkg, t)
+		}
 	} else {
 		finalPath, err = i.handleDirectBinaryInstallation(downloadPath, name)
 	}

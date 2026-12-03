@@ -6,6 +6,7 @@ import (
 
 	"github.com/flanksource/clicky"
 	"github.com/flanksource/deps/pkg/config"
+	"github.com/flanksource/deps/pkg/manager/npm"
 	"github.com/flanksource/deps/pkg/types"
 	"github.com/spf13/cobra"
 )
@@ -62,6 +63,10 @@ func extractPlatforms(pkg types.Package) string {
 		switch pkg.Manager {
 		case "maven":
 			platforms["java"] = true
+		case "npm":
+			for _, os := range npm.SupportedOS() {
+				platforms[os] = true
+			}
 		case "direct":
 			platforms["direct-url"] = true
 		default:
@@ -84,7 +89,7 @@ func extractPlatforms(pkg types.Package) string {
 
 // hasChecksum determines if a dependency has checksum verification configured
 func hasChecksum(pkg types.Package) string {
-	if pkg.ChecksumFile != "" || pkg.ChecksumExpr != "" {
+	if pkg.ChecksumFile != "" || pkg.ChecksumExpr != "" || pkg.Manager == "npm" {
 		return "Yes"
 	}
 	return "No"

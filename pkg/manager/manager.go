@@ -115,6 +115,11 @@ type PackageManager interface {
 	Verify(ctx context.Context, binaryPath string, pkg types.Package) (*types.InstalledInfo, error)
 }
 
+// ArchivePreparer installs a downloaded archive and its dependencies into a staging directory.
+type ArchivePreparer interface {
+	PrepareArchive(ctx context.Context, resolution *types.Resolution, archive, directory string) error
+}
+
 // Registry holds all registered package managers
 type Registry struct {
 	managers map[string]PackageManager
