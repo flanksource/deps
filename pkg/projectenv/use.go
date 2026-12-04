@@ -174,10 +174,24 @@ func (s *setup) installProject(ctx context.Context, covered ecosystems) error {
 	return nil
 }
 
+// prependPath puts dir first on the search path, except that a directory a
+// tool was found in outside the app directory (/usr/bin, /snap/bin) goes after
+// every installed one: it can hold older copies of the tools deps installed.
 func (s *setup) prependPath(dir string) {
 	paths := s.result.Environment.PathPrepend
 	paths = slices.DeleteFunc(paths, func(path string) bool { return path == dir })
-	s.result.Environment.PathPrepend = slices.Insert(paths, 0, dir)
+	at := 0
+	if !s.installed(dir) {
+		for at < len(paths) && s.installed(paths[at]) {
+			at++
+		}
+	}
+	s.result.Environment.PathPrepend = slices.Insert(paths, at, dir)
+}
+
+func (s *setup) installed(dir string) bool {
+	rel, err := filepath.Rel(s.Installer.AppDir, dir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (s *setup) record(tool Tool) {
