@@ -273,23 +273,38 @@ func nodeWorkspaces(root string, raw json.RawMessage) ([]string, error) {
 
 func workspaceDirs(root, manifest string, include, exclude []string) ([]string, error) {
 	var dirs []string
+	root = filepath.Clean(root)
 	for _, pattern := range include {
-		matches, err := doublestar.Glob(os.DirFS(root), filepath.ToSlash(filepath.Join(pattern, manifest)), doublestar.WithNoFollow(), doublestar.WithFailOnIOErrors())
+		// Glob from the pattern's static prefix, which may be outside root
+		// ("../shared/*"): an fs.FS rooted at root cannot reach it.
+		base, rest := doublestar.SplitPattern(filepath.ToSlash(filepath.Join(root, pattern, manifest)))
+		found, err := exists(base)
+		if err != nil {
+			return nil, fmt.Errorf("discover %s workspace %q in %s: %w", manifest, pattern, root, err)
+		}
+		if !found {
+			continue
+		}
+		matches, err := doublestar.Glob(os.DirFS(base), rest, doublestar.WithNoFollow(), doublestar.WithFailOnIOErrors())
 		if err != nil {
 			return nil, fmt.Errorf("discover %s workspace %q in %s: %w", manifest, pattern, root, err)
 		}
 		for _, match := range matches {
-			dir := filepath.Dir(match)
-			parts := strings.Split(filepath.ToSlash(dir), "/")
-			if dir == "." || slices.Contains(parts, "node_modules") || slices.Contains(parts, ".git") || slices.Contains(parts, ".venv") {
+			dir := filepath.Join(base, filepath.Dir(match))
+			parts := strings.Split(filepath.ToSlash(match), "/")
+			if dir == root || slices.Contains(parts, "node_modules") || slices.Contains(parts, ".git") || slices.Contains(parts, ".venv") {
 				continue
 			}
+			rel, err := filepath.Rel(root, dir)
+			if err != nil {
+				return nil, err
+			}
 			if slices.ContainsFunc(exclude, func(pattern string) bool {
-				return doublestar.MatchUnvalidated(filepath.ToSlash(filepath.Clean(pattern)), filepath.ToSlash(dir))
+				return doublestar.MatchUnvalidated(filepath.ToSlash(filepath.Clean(pattern)), filepath.ToSlash(rel))
 			}) {
 				continue
 			}
-			dirs = append(dirs, filepath.Join(root, dir))
+			dirs = append(dirs, dir)
 		}
 	}
 	slices.Sort(dirs)

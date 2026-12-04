@@ -37,6 +37,19 @@ var _ = Describe("project environment discovery", func() {
 		Expect(project.root).To(Equal(filepath.Dir(separate)))
 	})
 
+	It("finds pnpm workspace packages outside the project directory, as pnpm does, and skips patterns matching none", func() {
+		root := GinkgoT().TempDir()
+		app := filepath.Join(root, "app", "ui")
+		fixture(app, "package.json", `{"name":"app"}`)
+		fixture(app, "pnpm-workspace.yaml", "packages:\n  - \".\"\n  - \"../../shared/*\"\n  - \"../../absent/pkg\"\n")
+		fixture(root, "shared/kit/package.json", `{"name":"kit"}`)
+		fixture(root, "shared/notes/README.md", "not a package")
+
+		members, err := nodeWorkspaces(app, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(members).To(Equal([]string{filepath.Join(root, "shared", "kit")}))
+	})
+
 	It("allows a project nested under a Go workspace root to select its own toolchain", func() {
 		root := GinkgoT().TempDir()
 		fixture(root, "go.work", "go 1.26.0\nuse .\n")
