@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/flanksource/deps/pkg/installer"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -48,6 +49,19 @@ var _ = Describe("project environment discovery", func() {
 		members, err := nodeWorkspaces(app, nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(members).To(Equal([]string{filepath.Join(root, "shared", "kit")}))
+	})
+
+	It("keeps installed toolchains ahead of a system directory a tool was found in, which can hold older copies of them", func() {
+		appDir := "/cache/deps/opt"
+		s := &setup{Options: Options{Installer: installer.InstallOptions{AppDir: appDir}}, result: Result{Environment: Environment{PathPrepend: []string{}}}}
+		s.prependPath(appDir + "/node26.14.0/bin")
+		s.prependPath(appDir + "/pnpm11.22.0/bin")
+		s.prependPath("/snap/bin")
+		s.prependPath("/usr/local/go/bin")
+		s.prependPath(appDir + "/uv0.9.0/bin")
+		Expect(s.result.Environment.PathPrepend).To(Equal([]string{
+			appDir + "/uv0.9.0/bin", appDir + "/pnpm11.22.0/bin", appDir + "/node26.14.0/bin", "/usr/local/go/bin", "/snap/bin",
+		}))
 	})
 
 	It("allows a project nested under a Go workspace root to select its own toolchain", func() {
