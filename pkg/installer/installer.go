@@ -608,6 +608,8 @@ func (i *Installer) executePackageInstallation(ctx context.Context, name string,
 		} else {
 			finalPath, err = i.handleArchiveInstallation(downloadPath, name, actualVersion, resolution, pkg, t)
 		}
+	} else if resolution.Package.Mode == "directory" {
+		finalPath = filepath.Dir(downloadPath)
 	} else {
 		finalPath, err = i.handleDirectBinaryInstallation(downloadPath, name)
 	}
@@ -780,6 +782,24 @@ func (i *Installer) downloadPackage(ctx context.Context, name, resolvedVersion s
 
 		if err := i.downloadWithChecksum(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
 			return "", fmt.Errorf("failed to download %s: %w", name, err)
+		}
+	} else if pkg.Mode == "directory" {
+		// A bare binary in directory mode is its app directory's only file, so the
+		// same symlinks expose it as they expose the binary of an archive release.
+		appPath := filepath.Join(i.options.AppDir, pkg.FolderName(resolvedVersion))
+		if err := os.RemoveAll(appPath); err != nil {
+			return "", fmt.Errorf("failed to remove existing app directory %s: %w", appPath, err)
+		}
+		if err := os.MkdirAll(appPath, 0755); err != nil {
+			return "", fmt.Errorf("failed to create app directory: %w", err)
+		}
+		downloadPath = filepath.Join(appPath, name)
+		t.SetDescription("Downloading " + filepath.Base(resolution.DownloadURL))
+		if err := i.downloadWithChecksum(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
+			return "", fmt.Errorf("failed to download %s: %w", name, err)
+		}
+		if err := os.Chmod(downloadPath, 0755); err != nil {
+			return "", fmt.Errorf("failed to make %s executable: %w", downloadPath, err)
 		}
 	} else {
 		// Direct binary download - download directly to bin directory

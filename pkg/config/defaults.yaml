@@ -624,8 +624,14 @@ registry:
             darwin-arm64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-macos-arm64{{else}}pnpm-darwin-arm64.tar.gz{{end}}'
             linux-amd64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-linux-x64{{else}}pnpm-linux-x64.tar.gz{{end}}'
             linux-arm64: '{{if regexp.Match "^([0-9]|10)[.]" .version}}pnpm-linux-arm64{{else}}pnpm-linux-arm64.tar.gz{{end}}'
+        # From v11 the release is the executable plus the dist/ it loads at
+        # runtime, so the whole release is installed; before v11 it is the bare
+        # executable, which directory mode installs as the app directory's only file.
+        mode: directory
+        symlinks:
+            - pnpm
         # Bypass project packageManager pins when checking the installed binary.
-        version_command: 'cd / && exec "$DEPS_VERSION_BINARY" --version'
+        version_command: 'cd / && exec "$DEPS_VERSION_BINARY/pnpm" --version'
         version_regex: '(?m)^(\d+\.\d+\.\d+(?:-[\w.-]+)?)\s*$'
 
     vitest:
