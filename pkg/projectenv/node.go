@@ -3,7 +3,10 @@ package projectenv
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -15,10 +18,10 @@ import (
 var partialNodeVersion = regexp.MustCompile(`^v?\d+(\.\d+)?$`)
 
 type nodeSetup struct {
-	runtime string
-	manager string
-	version string
-	locked  bool
+	requirements []string
+	manager      string
+	version      string
+	locked       bool
 }
 
 func (s *setup) installNode(ctx context.Context) error {
@@ -26,7 +29,12 @@ func (s *setup) installNode(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	node, err := s.tool(ctx, toolSpec{name: "node", registry: "node", constraint: plan.runtime})
+	engine, err := s.managerNodeEngine(ctx, plan)
+	if err != nil {
+		return err
+	}
+	runtime := intersectNodeRequirements(appendRequirement(plan.requirements, engine))
+	node, err := s.tool(ctx, toolSpec{name: "node", registry: "node", constraint: runtime})
 	if err != nil {
 		return err
 	}
@@ -56,7 +64,6 @@ func (s *setup) installNode(ctx context.Context) error {
 
 func (p project) nodeSetup() (nodeSetup, error) {
 	plan := nodeSetup{}
-	var requirements []string
 	for _, dir := range append([]string{p.root}, p.nodeMembers...) {
 		var manifest nodeManifest
 		if err := readOptional(filepath.Join(dir, "package.json"), func(data []byte) error {
@@ -68,11 +75,7 @@ func (p project) nodeSetup() (nodeSetup, error) {
 		if err != nil {
 			return nodeSetup{}, err
 		}
-		for _, requirement := range []string{pin, manifest.Engines.Node} {
-			if requirement != "" && !slices.Contains(requirements, requirement) {
-				requirements = append(requirements, requirement)
-			}
-		}
+		plan.requirements = appendRequirement(appendRequirement(plan.requirements, pin), manifest.Engines.Node)
 		if err := plan.mergeManager(dir, manifest.PackageManager); err != nil {
 			return nodeSetup{}, err
 		}
@@ -80,8 +83,38 @@ func (p project) nodeSetup() (nodeSetup, error) {
 	if err := plan.selectLock(p.root); err != nil {
 		return nodeSetup{}, err
 	}
-	plan.runtime = intersectNodeRequirements(requirements)
 	return plan, nil
+}
+
+func appendRequirement(requirements []string, requirement string) []string {
+	if requirement == "" || slices.Contains(requirements, requirement) {
+		return requirements
+	}
+	return append(requirements, requirement)
+}
+
+// managerNodeEngine returns the Node.js requirement of the package manager
+// version the project pins, so a project that names only its package manager
+// still gets a Node.js that manager runs on. Published versions are immutable,
+// so the answer is cached under the app directory.
+func (s *setup) managerNodeEngine(ctx context.Context, plan nodeSetup) (string, error) {
+	if plan.version == "" {
+		return "", nil
+	}
+	cache := filepath.Join(s.Installer.AppDir, ".node-engines", plan.manager+"@"+plan.version)
+	if data, err := os.ReadFile(cache); err == nil {
+		return string(data), nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	engine, err := s.nodeEngine(ctx, plan.manager, plan.version)
+	if err != nil {
+		return "", fmt.Errorf("%s@%s Node.js requirement: %w", plan.manager, plan.version, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(cache), 0o755); err != nil {
+		return "", err
+	}
+	return engine, os.WriteFile(cache, []byte(engine), 0o644)
 }
 
 func nodePin(dir string) (string, error) {

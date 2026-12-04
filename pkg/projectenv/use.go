@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/flanksource/deps/pkg/installer"
+	"github.com/flanksource/deps/pkg/manager/npm"
 	"github.com/flanksource/deps/pkg/types"
 )
 
@@ -80,6 +81,8 @@ type setup struct {
 	Options
 	project project
 	result  Result
+	// nodeEngine reads a published npm package version's engines.node.
+	nodeEngine func(ctx context.Context, name, version string) (string, error)
 }
 
 func Use(ctx context.Context, opts Options) (Result, error) {
@@ -100,7 +103,7 @@ func Use(ctx context.Context, opts Options) (Result, error) {
 	if opts.Installer.AppDir, err = filepath.Abs(opts.Installer.AppDir); err != nil {
 		return Result{}, err
 	}
-	s := &setup{Options: opts, project: project, result: Result{
+	s := &setup{Options: opts, project: project, nodeEngine: npm.New().NodeEngine, result: Result{
 		ProjectDir: project.root,
 		Tools:      []Tool{},
 		Environment: Environment{
