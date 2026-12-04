@@ -31,7 +31,30 @@ type Manager struct {
 }
 
 func init() {
-	manager.Register(&Manager{client: depshttp.GetHttpClient(), registry: registryURL})
+	manager.Register(New())
+}
+
+// New returns a manager for the public npm registry.
+func New() *Manager {
+	return &Manager{client: depshttp.GetHttpClient(), registry: registryURL}
+}
+
+// NodeEngine returns the engines.node requirement a published package version
+// declares, or "" when it declares none.
+func (m *Manager) NodeEngine(ctx context.Context, name, requested string) (string, error) {
+	var metadata struct {
+		Version string `json:"version"`
+		Engines struct {
+			Node string `json:"node"`
+		} `json:"engines"`
+	}
+	if err := m.getMetadata(ctx, url.PathEscape(name)+"/"+url.PathEscape(requested), &metadata); err != nil {
+		return "", err
+	}
+	if metadata.Version != requested {
+		return "", fmt.Errorf("npm metadata for %s@%s returned version %q", name, requested, metadata.Version)
+	}
+	return strings.TrimSpace(metadata.Engines.Node), nil
 }
 
 func (*Manager) Name() string { return "npm" }

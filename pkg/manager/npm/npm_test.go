@@ -52,4 +52,29 @@ var _ = Describe("npm registry resolution", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(selected.ResolvedString()).To(Equal("5.1.2"))
 	})
+
+	It("reads the Node.js engine requirement a published version declares", func(ctx SpecContext) {
+		const pnpmVersion, pnpmEngine = "11.22.0", ">=22.13"
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/pnpm/" + pnpmVersion:
+				_, _ = io.WriteString(w, `{"version":"`+pnpmVersion+`","engines":{"node":"`+pnpmEngine+`"}}`)
+			case "/left-pad/1.3.0":
+				_, _ = io.WriteString(w, `{"version":"1.3.0"}`)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		DeferCleanup(server.Close)
+		mgr := &Manager{client: server.Client(), registry: server.URL}
+
+		declared, err := mgr.NodeEngine(ctx, "pnpm", pnpmVersion)
+		Expect(err).NotTo(HaveOccurred())
+		undeclared, err := mgr.NodeEngine(ctx, "left-pad", "1.3.0")
+		Expect(err).NotTo(HaveOccurred())
+		_, missingErr := mgr.NodeEngine(ctx, "pnpm", "0.0.0")
+
+		Expect([]any{declared, undeclared, missingErr}).To(Equal([]any{pnpmEngine, "", missingErr}))
+		Expect(missingErr).To(MatchError(ContainSubstring("HTTP 404")))
+	})
 })
