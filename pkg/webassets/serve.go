@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path"
 	"strings"
@@ -31,6 +34,12 @@ type Options struct {
 	Directory string
 	// Root is the web directory within an installed package. It defaults to dist.
 	Root string
+	// Tag selects a version and its integrity from an npm distribution tag.
+	Tag string
+	// Checkout selects the package pin from the application's Git history.
+	Checkout *CheckoutOptions
+	// ViteURL proxies an existing loopback Vite server in development mode.
+	ViteURL string
 	// Embedded contains index.html at its root and takes precedence over the registry.
 	Embedded fs.FS
 	// DevEnv contains KEY=value entries for the Vite process.
@@ -40,30 +49,85 @@ type Options struct {
 	Installer installer.InstallOptions
 }
 
+// Bundle is a resolved web asset filesystem and the package pin used to load it.
+type Bundle struct {
+	Files fs.FS
+	Pin   Package
+	// Release contains the manifest when the pin was selected from a checkout.
+	Release *Release
+}
+
 // Serve prepares a web bundle or starts Vite and returns a handler to mount on a Go server.
 func Serve(pkg Package, opts Options) (http.Handler, error) {
 	if opts.Dev {
+		if opts.ViteURL != "" {
+			return proxyVite(opts.ViteURL)
+		}
 		return serveDev(opts)
 	}
+	bundle, err := Open(pkg, opts)
+	if err != nil {
+		return nil, err
+	}
+	return staticHandler(bundle.Files)
+}
+
+func proxyVite(origin string) (http.Handler, error) {
+	target, err := url.Parse(origin)
+	if err != nil || target.Scheme != "http" || target.Port() == "" || target.User != nil ||
+		(target.Path != "" && target.Path != "/") || target.RawQuery != "" || target.Fragment != "" ||
+		(target.Hostname() != "localhost" && !net.ParseIP(target.Hostname()).IsLoopback()) {
+		return nil, fmt.Errorf("existing Vite server must be a loopback HTTP origin with a port")
+	}
+	return httputil.NewSingleHostReverseProxy(target), nil
+}
+
+// Open resolves the asset filesystem without requiring an HTML entry point.
+func Open(pkg Package, opts Options) (Bundle, error) {
+	var release *Release
+	if opts.Checkout != nil {
+		if pkg != (Package{}) || opts.Tag != "" || opts.Embedded != nil {
+			return Bundle{}, fmt.Errorf("checkout selection cannot be combined with a package pin, registry tag, or embedded assets")
+		}
+		selected, err := ResolveAssetRelease(opts.ctx(), *opts.Checkout)
+		if err != nil {
+			return Bundle{}, err
+		}
+		pkg, release = selected.Asset, &selected
+	}
 	if opts.Embedded != nil {
-		return staticHandler(opts.Embedded)
+		return Bundle{Files: opts.Embedded, Pin: pkg}, nil
 	}
 	root := opts.Root
 	if root == "" {
 		root = "dist"
 	}
 	if !fs.ValidPath(root) {
-		return nil, fmt.Errorf("invalid web bundle root %q", root)
+		return Bundle{}, fmt.Errorf("invalid web bundle root %q", root)
+	}
+	if opts.Tag != "" {
+		var err error
+		pkg, err = resolveTag(pkg, opts)
+		if err != nil {
+			return Bundle{}, err
+		}
 	}
 	dir, err := resolvePackage(pkg, opts)
 	if err != nil {
-		return nil, err
+		return Bundle{}, err
 	}
 	assets, err := fs.Sub(os.DirFS(dir), root)
 	if err != nil {
-		return nil, err
+		return Bundle{}, err
 	}
-	return staticHandler(assets)
+	info, err := fs.Stat(assets, ".")
+	if err != nil {
+		return Bundle{}, fmt.Errorf("open web bundle root %s: %w", root, err)
+	}
+	if !info.IsDir() {
+		return Bundle{}, fmt.Errorf("web bundle root %s must be a directory", root)
+	}
+	return Bundle{Files: assets, Pin: pkg, Release: release}, nil
 }
 
 func staticHandler(assets fs.FS) (http.Handler, error) {
