@@ -24,28 +24,61 @@ type nodeSetup struct {
 	locked       bool
 }
 
+// UseNode prepares the Node workspace containing the requested directory.
+func UseNode(ctx context.Context, opts Options) (Result, error) {
+	dir, err := filepath.Abs(opts.Directory)
+	if err != nil {
+		return Result{}, err
+	}
+	p, err := discover(dir)
+	if err != nil {
+		return Result{}, err
+	}
+	if p.node == nil || (p.root != dir && p.members[dir]&nodeEcosystem == 0) {
+		p, err = readProject(dir)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	if p.node == nil {
+		return Result{}, fmt.Errorf("%s: missing package.json", opts.Directory)
+	}
+	s, err := projectSetupFor(opts, p)
+	if err != nil {
+		return Result{}, err
+	}
+	return s.withProjectLock(ctx, s.installNode)
+}
+
+// NodeTools provisions Node and a package manager without installing a project's dependencies.
+func NodeTools(ctx context.Context, opts Options, manager string) (Result, error) {
+	plan := nodeSetup{manager: manager}
+	switch manager {
+	case "pnpm":
+		// Use a pnpm version that supports scoped registry auth from the CI environment.
+		plan.requirements = []string{">=22.13.0"}
+		plan.version = ">=11.22.0"
+	case "npm":
+	default:
+		return Result{}, fmt.Errorf("unsupported Node package manager %q", manager)
+	}
+	s, err := projectSetupFor(opts, project{root: opts.Directory})
+	if err != nil {
+		return Result{}, err
+	}
+	_, err = s.installNodeTools(ctx, plan)
+	return s.result, err
+}
+
 func (s *setup) installNode(ctx context.Context) error {
 	plan, err := s.project.nodeSetup()
 	if err != nil {
 		return err
 	}
-	engine, err := s.managerNodeEngine(ctx, plan)
+	manager, err := s.installNodeTools(ctx, plan)
 	if err != nil {
 		return err
 	}
-	runtime := intersectNodeRequirements(appendRequirement(plan.requirements, engine))
-	node, err := s.tool(ctx, toolSpec{name: "node", registry: "node", constraint: runtime})
-	if err != nil {
-		return err
-	}
-	s.record(node)
-	s.prependPath(filepath.Dir(node.Path))
-	manager, err := s.nodeManager(ctx, node, plan)
-	if err != nil {
-		return err
-	}
-	s.prependPath(filepath.Dir(manager.Path))
-	s.record(manager)
 	if err := s.run(ctx, s.project.root, manager.Path, nodeInstallArgs(plan.manager, plan.locked)...); err != nil {
 		return err
 	}
@@ -60,6 +93,27 @@ func (s *setup) installNode(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (s *setup) installNodeTools(ctx context.Context, plan nodeSetup) (Tool, error) {
+	engine, err := s.managerNodeEngine(ctx, plan)
+	if err != nil {
+		return Tool{}, err
+	}
+	runtime := intersectNodeRequirements(appendRequirement(plan.requirements, engine))
+	node, err := s.tool(ctx, toolSpec{name: "node", registry: "node", constraint: runtime})
+	if err != nil {
+		return Tool{}, err
+	}
+	s.record(node)
+	s.prependPath(filepath.Dir(node.Path))
+	manager, err := s.nodeManager(ctx, node, plan)
+	if err != nil {
+		return Tool{}, err
+	}
+	s.prependPath(filepath.Dir(manager.Path))
+	s.record(manager)
+	return manager, nil
 }
 
 func (p project) nodeSetup() (nodeSetup, error) {
@@ -98,7 +152,7 @@ func appendRequirement(requirements []string, requirement string) []string {
 // still gets a Node.js that manager runs on. Published versions are immutable,
 // so the answer is cached under the app directory.
 func (s *setup) managerNodeEngine(ctx context.Context, plan nodeSetup) (string, error) {
-	if plan.version == "" {
+	if !depsversion.LooksLikeExactVersion(plan.version) {
 		return "", nil
 	}
 	cache := filepath.Join(s.Installer.AppDir, ".node-engines", plan.manager+"@"+plan.version)
