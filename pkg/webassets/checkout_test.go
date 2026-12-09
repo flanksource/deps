@@ -49,6 +49,45 @@ var _ = Describe("Checkout asset releases", func() {
 		Expect(err).To(MatchError(ContainSubstring("requires a SHA-512 integrity pin")))
 	})
 
+	It("selects an older upstream release when the newer source commit is absent locally", func(ctx SpecContext) {
+		root := newGitCheckout(ctx)
+		head := checkoutGit(ctx, root, "rev-parse", "HEAD")
+		upstream := newGitCheckout(ctx)
+		checkoutGit(ctx, upstream, "commit", "--allow-empty", "-m", "newer upstream source")
+		missing := checkoutGit(ctx, upstream, "rev-parse", "HEAD")
+		older := Release{Version: "v1.0.0", SourceCommit: head, Asset: checkoutPin()}
+		newer := Release{Version: "v2.0.0", SourceCommit: missing, Asset: checkoutPin()}
+		manifests := map[string]Release{older.Version: older, newer.Version: newer}
+		checkout := assetCheckout{root: root, head: head}
+		source := assetManifestSource{
+			skipMissingSource: true,
+			read: func(_ context.Context, tag string) ([]byte, error) {
+				return json.Marshal(manifests[tag])
+			},
+		}
+
+		selected, err := checkout.latest(ctx, []string{older.Version, newer.Version}, source)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(selected).To(Equal(older))
+		_, err = checkout.latest(ctx, []string{newer.Version}, source)
+		Expect(err).To(MatchError(ErrNoAssetRelease))
+	})
+
+	It("reports an ancestry error when the upstream source object is a tree", func(ctx SpecContext) {
+		root := newGitCheckout(ctx)
+		checkout := assetCheckout{root: root, head: checkoutGit(ctx, root, "rev-parse", "HEAD")}
+		release := Release{
+			Version: "v1.0.0", SourceCommit: checkoutGit(ctx, root, "rev-parse", "HEAD^{tree}"), Asset: checkoutPin(),
+		}
+		_, err := checkout.latest(ctx, []string{release.Version}, assetManifestSource{
+			skipMissingSource: true,
+			read: func(context.Context, string) ([]byte, error) {
+				return json.Marshal(release)
+			},
+		})
+		Expect(err).To(MatchError(ContainSubstring("verify Git ancestry for " + release.Version)))
+	})
+
 	It("opens assets through checkout selection and reports a missing release before provisioning tools", func(ctx SpecContext) {
 		_, err := Open(Package{}, Options{
 			Context: ctx, Checkout: &CheckoutOptions{Directory: newGitCheckout(ctx), Revision: "HEAD"},
