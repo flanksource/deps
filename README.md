@@ -265,7 +265,7 @@ Pass a directory to select another project. For scripts and CI, use `deps use --
 
 ### Serve a web application
 
-In development, point `deps serve --dev` at a project with Vite in its dependencies. Deps provisions Node and the workspace's package manager, installs dependencies using its lockfile, and proxies Vite HTTP and WebSocket traffic. The Vite process exits when the serve context is canceled.
+In development, point `deps serve --dev` at an npm or pnpm project with Vite in its dependencies. Deps provisions Node and the workspace's package manager, installs dependencies using its lockfile, and proxies Vite HTTP and WebSocket traffic. The Vite process exits when the serve context is canceled.
 
 ```sh
 deps serve --dev --dir www

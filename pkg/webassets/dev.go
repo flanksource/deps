@@ -3,8 +3,11 @@
 package webassets
 
 import (
+	"context"
+	_ "embed"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -16,6 +19,11 @@ import (
 
 	"github.com/flanksource/deps/pkg/projectenv"
 )
+
+//go:embed dev.mjs
+var viteLauncher string
+
+var errVitePortInUse = errors.New("dev server port is already in use")
 
 func serveDev(opts Options) (http.Handler, error) {
 	if opts.Context == nil || opts.Context.Done() == nil {
@@ -30,24 +38,26 @@ func serveDev(opts Options) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	manager := result.Tools[len(result.Tools)-1]
-	args := []string{"exec"}
-	if manager.Name == "npm" {
-		args = append(args, "--no", "--")
+	env := append(result.Environment.Apply(os.Environ()), opts.DevEnv...)
+	const attempts = 3
+	for range attempts {
+		addr, port, err := devAddress()
+		if err != nil {
+			return nil, err
+		}
+		cmd := exec.CommandContext(opts.Context, result.Tools[0].Path, "--input-type=module", "--eval", viteLauncher, "--", port)
+		cmd.Dir, cmd.Env = dir, env
+		cmd.Stdout, cmd.Stderr = opts.Output, opts.Output
+		err = startVite(opts.Context, cmd)
+		if errors.Is(err, errVitePortInUse) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: addr}), nil
 	}
-	addr, port, err := devAddress()
-	if err != nil {
-		return nil, err
-	}
-	args = append(args, "vite", "--host", "127.0.0.1", "--port", port, "--strictPort")
-	env := result.Environment.Apply(os.Environ())
-	cmd := exec.CommandContext(opts.Context, manager.Path, args...)
-	cmd.Dir, cmd.Env = dir, append(env, opts.DevEnv...)
-	cmd.Stdout, cmd.Stderr = opts.Output, opts.Output
-	if err := startVite(cmd, addr); err != nil {
-		return nil, err
-	}
-	return httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: addr}), nil
+	return nil, fmt.Errorf("start Vite after %d port allocations: %w", attempts, errVitePortInUse)
 }
 
 func devAddress() (string, string, error) {
@@ -59,7 +69,13 @@ func devAddress() (string, string, error) {
 	return address.String(), fmt.Sprint(address.Port), listener.Close()
 }
 
-func startVite(cmd *exec.Cmd, addr string) error {
+func startVite(ctx context.Context, cmd *exec.Cmd) error {
+	ready, signal, err := os.Pipe()
+	if err != nil {
+		return fmt.Errorf("create Vite readiness pipe: %w", err)
+	}
+	defer func() { _ = ready.Close() }()
+	cmd.ExtraFiles = []*os.File{signal} // File descriptor 3 in dev.mjs.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
@@ -69,39 +85,66 @@ func startVite(cmd *exec.Cmd, addr string) error {
 		return err
 	}
 	cmd.WaitDelay = time.Second
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	_ = signal.Close()
+	if err != nil {
 		return fmt.Errorf("start Vite: %w", err)
 	}
-	done := make(chan error, 1)
+	exited := make(chan struct{})
+	var exitErr error
 	go func() {
-		done <- cmd.Wait()
+		exitErr = cmd.Wait()
+		close(exited)
 	}()
-	if err := waitForVite(addr, done); err != nil {
-		_ = cmd.Cancel()
-		return err
+	err = waitForVite(ctx, ready, exited)
+	if err == nil {
+		return nil
 	}
-	return nil
+	select {
+	case <-exited:
+	default:
+		_ = cmd.Cancel()
+		<-exited
+	}
+	if errors.Is(err, io.EOF) {
+		if exitErr != nil {
+			return fmt.Errorf("dev server exited before becoming ready: %w", exitErr)
+		}
+		return errors.New("dev server exited before becoming ready")
+	}
+	return err
 }
 
-func waitForVite(addr string, done <-chan error) error {
-	ticker := time.NewTicker(50 * time.Millisecond)
-	defer ticker.Stop()
-	deadline := time.NewTimer(30 * time.Second)
-	defer deadline.Stop()
-	for {
+func waitForVite(ctx context.Context, ready *os.File, exited <-chan struct{}) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() { _ = ready.Close() })
+	defer stop()
+	var signal [1]byte
+	_, err := io.ReadFull(ready, signal[:])
+	if errors.Is(err, io.EOF) {
 		select {
-		case err := <-done:
-			if err != nil {
-				return fmt.Errorf("dev server exited before becoming ready: %w", err)
-			}
-			return fmt.Errorf("dev server exited before becoming ready")
-		case <-deadline.C:
-			return fmt.Errorf("dev server did not listen on %s within 30 seconds", addr)
-		case <-ticker.C:
-			conn, err := net.DialTimeout("tcp", addr, 50*time.Millisecond)
-			if err == nil {
-				return conn.Close()
-			}
+		case <-exited:
+		case <-ctx.Done():
 		}
+	}
+	if ctx.Err() != nil {
+		return fmt.Errorf("wait for Vite readiness: %w", ctx.Err())
+	}
+	if err != nil {
+		return err
+	}
+	switch signal[0] {
+	case 'R':
+		select {
+		case <-exited:
+			return io.EOF
+		default:
+			return nil
+		}
+	case 'B':
+		return errVitePortInUse
+	default:
+		return fmt.Errorf("unexpected Vite readiness signal %q", signal[0])
 	}
 }

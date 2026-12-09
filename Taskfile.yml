@@ -38,6 +38,7 @@ tasks:
       - "**/*.go"
       - pkg/**/*.yaml
       - pkg/config/defaults.yaml
+      - pkg/webassets/dev.mjs
       - go.mod
       - go.sum
     generates:
