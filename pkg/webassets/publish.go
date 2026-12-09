@@ -65,15 +65,28 @@ func Publish(name string, opts PublishOptions) (Package, error) {
 }
 
 func stageBundle(source fs.FS, stage, name, repository string) (string, int, error) {
+	stageInfo, err := os.Stat(stage)
+	if err != nil {
+		return "", 0, err
+	}
 	sum := sha256.New()
 	_, _ = fmt.Fprintf(sum, "deps web assets v1\n%q\n", repository)
 	count := 0
-	err := fs.WalkDir(source, ".", func(path string, entry fs.DirEntry, err error) error {
+	err = fs.WalkDir(source, ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		target := filepath.Join(stage, "dist", filepath.FromSlash(path))
 		if entry.IsDir() {
+			if entry.Name() == stageInfo.Name() {
+				info, err := entry.Info()
+				if err != nil {
+					return err
+				}
+				if os.SameFile(stageInfo, info) {
+					return fs.SkipDir
+				}
+			}
 			return os.Mkdir(target, 0o755)
 		}
 		if !entry.Type().IsRegular() {

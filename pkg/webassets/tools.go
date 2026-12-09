@@ -1,6 +1,7 @@
 package webassets
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -24,7 +25,12 @@ func (o Options) projectOptions() projectenv.Options {
 		o.Config = config.GetGlobalRegistry()
 	}
 	if o.Installer.AppDir == "" {
-		o.Installer = installer.DefaultOptions()
+		defaults := installer.DefaultOptions()
+		o.Installer.AppDir = defaults.AppDir
+		o.Installer.BinDir = cmp.Or(o.Installer.BinDir, defaults.BinDir)
+		o.Installer.TmpDir = cmp.Or(o.Installer.TmpDir, defaults.TmpDir)
+		o.Installer.Timeout = cmp.Or(o.Installer.Timeout, defaults.Timeout)
+		o.Installer.StrictChecksum = defaults.StrictChecksum
 	}
 	return projectenv.Options{Directory: o.Directory, Config: o.Config, Installer: o.Installer, Output: o.Output}
 }

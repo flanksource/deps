@@ -20,19 +20,41 @@ import (
 )
 
 var _ = Describe("Vite development handler", func() {
-	It("installs the workspace, proxies HMR and stops Vite on cancellation", func(ctx SpecContext) {
+	DescribeTable("retries an occupied port, proxies HMR and stops Vite on cancellation", func(ctx SpecContext, packageManager string) {
 		dir := GinkgoT().TempDir()
-		Expect(os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{
-			"name": "example-web",
-			"private": true,
-			"packageManager": "pnpm@12.15.0",
-			"devDependencies": {"vite": "8.3.5"}
-		}`), 0o644)).To(Succeed())
+		manifest := map[string]any{
+			"name": "example-web", "private": true,
+			"devDependencies": map[string]string{"vite": "8.3.5"},
+		}
+		if packageManager != "" {
+			manifest["packageManager"] = packageManager
+		}
+		Expect(writeJSON(filepath.Join(dir, "package.json"), manifest)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "vite.config.mjs"), []byte(`
+			import { existsSync, writeFileSync } from 'node:fs'
+			import { createServer } from 'node:http'
+			import { setTimeout } from 'node:timers/promises'
+			export default {
+				logLevel: 'silent',
+				plugins: [{
+					name: 'occupy-first-port',
+					async configureServer({ config }) {
+						if (existsSync('occupied-port')) return
+						const server = createServer((_, response) => response.end('another server'))
+						await new Promise((resolve, reject) => server.once('error', reject)
+							.listen(config.server.port, '127.0.0.1', resolve))
+						writeFileSync('occupied-port', String(server.address().port))
+						await setTimeout(300)
+					},
+				}],
+			}
+		`), 0o644)).To(Succeed())
 		Expect(os.WriteFile(filepath.Join(dir, "index.html"), []byte("<main>Example app</main>"), 0o644)).To(Succeed())
 		run, cancel := context.WithCancel(ctx)
 		DeferCleanup(cancel)
 		handler, err := Serve(Package{}, Options{Context: run, Dev: true, Directory: dir, Output: GinkgoWriter})
 		Expect(err).NotTo(HaveOccurred())
+		Expect(filepath.Join(dir, "occupied-port")).To(BeAnExistingFile())
 		server := httptest.NewServer(handler)
 		DeferCleanup(server.Close)
 
@@ -65,5 +87,8 @@ var _ = Describe("Vite development handler", func() {
 			handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", strings.NewReader("")))
 			return recorder.Code
 		}).WithTimeout(5 * time.Second).Should(Equal(http.StatusBadGateway))
-	}, SpecTimeout(90*time.Second))
+	},
+		Entry("with npm", "", SpecTimeout(90*time.Second)),
+		Entry("with pnpm", "pnpm@12.15.0", SpecTimeout(90*time.Second)),
+	)
 })
