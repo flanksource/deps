@@ -16,6 +16,47 @@ import (
 const defaultRegistry = "https://registry.npmjs.org"
 
 var packageName = regexp.MustCompile(`^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$`)
+var tagName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9._-]*$`)
+
+func resolveTag(pkg Package, opts Options) (Package, error) {
+	if err := validateName(pkg.Name); err != nil {
+		return Package{}, err
+	}
+	if pkg.Version != "" || pkg.Integrity != "" {
+		return Package{}, fmt.Errorf("choose either an npm tag or an exact web bundle pin")
+	}
+	if !tagName.MatchString(opts.Tag) {
+		return Package{}, fmt.Errorf("invalid npm tag %q", opts.Tag)
+	}
+	registry, err := registryURL(pkg.Registry)
+	if err != nil {
+		return Package{}, err
+	}
+	ctx := opts.ctx()
+	npm, environment, err := opts.packageManager(ctx, "npm")
+	if err != nil {
+		return Package{}, err
+	}
+	env, err := registryEnv(environment.Apply(os.Environ()), registry, pkg.Registry != "", pkg.Name, "npm")
+	if err != nil {
+		return Package{}, err
+	}
+	spec := pkg.Name + "@" + opts.Tag
+	args := append([]string{"view", spec, "version", "dist.integrity", "--json", "--prefer-online"}, registryArgs(registry, pkg.Name)...)
+	data, err := toolOutput(ctx, npm.Path, env, opts.Directory, args...)
+	if err != nil {
+		return Package{}, fmt.Errorf("resolve web bundle %s: %w", spec, err)
+	}
+	var metadata struct {
+		Version   string `json:"version"`
+		Integrity string `json:"dist.integrity"`
+	}
+	if err := json.Unmarshal(data, &metadata); err != nil {
+		return Package{}, fmt.Errorf("decode web bundle metadata for %s: %w", spec, err)
+	}
+	pkg.Version, pkg.Integrity = metadata.Version, metadata.Integrity
+	return pkg, pkg.validate()
+}
 
 func (p Package) validate() error {
 	if err := validateName(p.Name); err != nil {

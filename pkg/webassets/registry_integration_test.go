@@ -46,6 +46,13 @@ var _ = Describe("npm web bundle round trip", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(retry).To(Equal(pin))
 
+		tagged, err := Open(Package{Name: name, Registry: registry.URL}, Options{
+			Context: ctx, Directory: bundle, Installer: install, Tag: "bundle",
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(tagged.Pin.Integrity).To(Equal(pin.Integrity))
+		Expect(tagged.Pin.Version).To(Equal(pin.Version))
+
 		invalid := pin
 		replacement := "A"
 		if pin.Integrity[7] == 'A' {
@@ -55,7 +62,16 @@ var _ = Describe("npm web bundle round trip", func() {
 		_, err = Serve(invalid, opts)
 		Expect(err).To(MatchError(ContainSubstring("integrity mismatch")))
 
-		handler, err := Serve(pin, opts)
+		checkout := newGitCheckout(ctx)
+		source := checkoutGit(ctx, checkout, "rev-parse", "HEAD")
+		release := recordAssetRelease(ctx, checkout, "v1.0.0", source, pin)
+		checkoutOpts := opts
+		checkoutOpts.Checkout = &CheckoutOptions{Directory: checkout, Revision: source, ManifestPath: testManifestPath}
+		opened, err := Open(Package{}, checkoutOpts)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(opened.Release).To(Equal(&release))
+
+		handler, err := Serve(Package{}, checkoutOpts)
 		Expect(err).NotTo(HaveOccurred())
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/app.js.map", nil))
