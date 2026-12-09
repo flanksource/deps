@@ -33,7 +33,7 @@ func Cache(name string, opts PublishOptions) (Package, error) {
 	if err != nil {
 		return Package{}, err
 	}
-	defer os.RemoveAll(stage)
+	defer func() { _ = os.RemoveAll(stage) }()
 	version, count, err := stageBundle(os.DirFS(opts.Directory), stage, name, opts.Repository)
 	if err != nil {
 		return Package{}, err
@@ -154,7 +154,7 @@ func saveRecoveryPin(path string, pin Package) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
+	defer func() { _ = os.Remove(file.Name()) }()
 	if err := errors.Join(json.NewEncoder(file).Encode(pin), file.Close()); err != nil {
 		return err
 	}
