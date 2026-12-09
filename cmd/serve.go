@@ -50,6 +50,7 @@ func newServeCommand() *cobra.Command {
 	cmd.Flags().StringVar(&addr, "listen", "127.0.0.1:8080", "HTTP listen address")
 	cmd.AddCommand(newServePublishCommand())
 	cmd.AddCommand(newServeFetchCommand())
+	cmd.AddCommand(newServeFingerprintCommand())
 	return cmd
 }
 
