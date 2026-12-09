@@ -68,7 +68,7 @@ func ResolveAssetRelease(ctx context.Context, opts CheckoutOptions) (Release, er
 		return Release{}, err
 	}
 	tags := strings.Fields(string(local))
-	release, err := checkout.latest(ctx, tags, checkout.localManifest)
+	release, err := checkout.latest(ctx, tags, assetManifestSource{read: checkout.localManifest})
 	if errors.Is(err, ErrNoAssetRelease) && opts.Remote != "" {
 		return checkout.upstreamRelease(ctx, opts.Remote, tags)
 	}
@@ -138,13 +138,18 @@ func (c assetCheckout) localManifest(ctx context.Context, tag string) ([]byte, e
 	return data, err
 }
 
-func (c assetCheckout) latest(ctx context.Context, tags []string, readManifest func(context.Context, string) ([]byte, error)) (Release, error) {
+type assetManifestSource struct {
+	read              func(context.Context, string) ([]byte, error)
+	skipMissingSource bool
+}
+
+func (c assetCheckout) latest(ctx context.Context, tags []string, source assetManifestSource) (Release, error) {
 	tags = slices.DeleteFunc(slices.Clone(tags), func(tag string) bool {
 		return !semver.IsValid(tag) || semver.Prerelease(tag) != ""
 	})
 	slices.SortFunc(tags, func(a, b string) int { return semver.Compare(b, a) })
 	for _, tag := range tags {
-		data, err := readManifest(ctx, tag)
+		data, err := source.read(ctx, tag)
 		if err != nil {
 			return Release{}, err
 		}
@@ -155,11 +160,20 @@ func (c assetCheckout) latest(ctx context.Context, tags []string, readManifest f
 		if err != nil {
 			return Release{}, err
 		}
+		var exit *exec.ExitError
+		if source.skipMissingSource {
+			_, err := toolOutput(ctx, "git", append(os.Environ(), "GIT_NO_LAZY_FETCH=1"), c.root, "cat-file", "-e", release.SourceCommit)
+			if errors.As(err, &exit) && exit.ExitCode() == 1 && len(exit.Stderr) == 0 {
+				continue
+			}
+			if err != nil {
+				return Release{}, fmt.Errorf("check source object for %s: %w", tag, err)
+			}
+		}
 		_, err = toolOutput(ctx, "git", nil, c.root, "merge-base", "--is-ancestor", release.SourceCommit, c.head)
 		if err == nil {
 			return release, nil
 		}
-		var exit *exec.ExitError
 		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
 			return Release{}, fmt.Errorf("verify Git ancestry for %s; check that the checkout has this release's history: %w", tag, err)
 		}

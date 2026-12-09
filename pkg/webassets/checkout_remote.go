@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 func (c assetCheckout) upstreamRelease(ctx context.Context, remote string, local []string) (Release, error) {
@@ -32,12 +33,15 @@ func (c assetCheckout) upstreamRelease(ctx context.Context, remote string, local
 			tags = append(tags, tag)
 		}
 	}
-	return c.latest(ctx, tags, func(ctx context.Context, tag string) ([]byte, error) {
-		address := url.URL{
-			Scheme: "https", Host: "raw.githubusercontent.com",
-			Path: "/" + repository + "/refs/tags/" + tag + "/" + c.manifest,
-		}
-		return readUpstreamManifest(ctx, address.String())
+	return c.latest(ctx, tags, assetManifestSource{
+		skipMissingSource: true,
+		read: func(ctx context.Context, tag string) ([]byte, error) {
+			address := url.URL{
+				Scheme: "https", Host: "raw.githubusercontent.com",
+				Path: "/" + repository + "/refs/tags/" + tag + "/" + c.manifest,
+			}
+			return readUpstreamManifest(ctx, address.String())
+		},
 	})
 }
 
@@ -59,6 +63,8 @@ func githubRepoPath(remote string) (string, error) {
 }
 
 func readUpstreamManifest(ctx context.Context, address string) (data []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
