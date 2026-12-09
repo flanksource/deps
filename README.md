@@ -284,6 +284,13 @@ deps serve assets-release.json
 
 Pass `--tag` with the package name to resolve an npm dist-tag at startup. The publisher sets the `bundle` tag. CI can unpack a verified pin with `deps serve fetch assets-release.json --dir assets`. Go servers that render their own HTML can use `deps.OpenAssets` to access the bundle as a filesystem.
 
+Use `deps serve fingerprint` or `webassets.FingerprintInputs` to decide whether to build again. Pass the source files, lockfiles, and build recipe as `paths` relative to `--dir`. Put build settings and toolchain versions in `values`. The command writes a SHA-256 cache key to stdout.
+
+```sh
+printf '%s\n' '{"paths":["package.json","pnpm-lock.yaml","src/main.ts","vite.config.ts"],"values":{"profile":"production","node":"24.16.0"}}' |
+  deps serve fingerprint --dir www
+```
+
 The package version is derived from the published file paths, contents, and repository metadata. Re-publishing the same archive returns the same pin. Use the application binary's release metadata to track its Git commit independently. Source maps ship when the build emits them. GitHub Packages accepts `NODE_AUTH_TOKEN` for CI or credentials from your user-level package manager configuration. The linked workflow needs package write access to publish and read access to fetch. [GitHub Packages npm registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 Release serving checks the integrity pin before installing an unpacked copy under `deps-assets` alongside pnpm's versioned store. Later launches reuse that copy with no registry request. Set `--root` if the package stores `index.html` below a different path, such as `dist/www`. Use `--registry` to override the pin's registry for an older pin or a registry mirror.
