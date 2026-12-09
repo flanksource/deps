@@ -263,6 +263,47 @@ exit
 
 Pass a directory to select another project. For scripts and CI, use `deps use --json` to get the selected toolchain paths and versions, `environment.set`, `environment.unset`, and ordered `environment.path_prepend`. Redirected output defaults to JSON. Use `deps use --shell` to export Bash or Zsh commands directly.
 
+### Serve a web application
+
+In development, point `deps serve --dev` at a project with Vite in its dependencies. Deps provisions Node and the workspace's package manager, installs dependencies using its lockfile, and proxies Vite HTTP and WebSocket traffic. The Vite process exits when the serve context is canceled.
+
+```sh
+deps serve --dev --dir www
+```
+
+In CI, build the frontend using its existing build command and publish the output directory. The command prints a JSON pin containing the package, exact version, SHA-512 integrity, and registry. Keep it with the matching application release.
+
+```sh
+deps serve publish @example/site-assets \
+  --dir www/dist \
+  --registry https://npm.pkg.github.com \
+  --repository https://github.com/example/site.git > assets-release.json
+
+deps serve assets-release.json
+```
+
+The package version is derived from the published file paths, contents, and repository metadata. Re-publishing the same archive returns the same pin. Use the application binary's release metadata to track its Git commit independently. Source maps ship when the build emits them. GitHub Packages accepts `NODE_AUTH_TOKEN` for CI or credentials from your user-level package manager configuration. The linked workflow needs package write access to publish and read access to fetch. [GitHub Packages npm registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
+
+Release serving checks the integrity pin before installing an unpacked copy under `deps-assets` alongside pnpm's versioned store. Later launches reuse that copy with no registry request. Set `--root` if the package stores `index.html` below a different path, such as `dist/www`. Use `--registry` to override the pin's registry for an older pin or a registry mirror.
+
+The unpacked bundle cache is separate from `pnpm store prune`. Clear `deps-assets` when its bundles are no longer in use. A later launch can fetch the pinned bundle again as long as its registry version is still available.
+
+Go applications can mount the same handler alongside their API routes. Pass the application's shutdown context to stop Vite in development. Set `Embedded` to a filesystem rooted at the built site's `index.html` in binaries that embed their release bundle. Embedded serving needs no Node installation or registry credentials.
+
+```go
+handler, err := deps.Serve(pin, deps.ServeOptions{
+    Context:   ctx,
+    Dev:       dev,
+    Directory: "www",
+    Embedded:  releaseAssets,
+    Output:    os.Stderr,
+})
+if err != nil {
+    return err
+}
+mux.Handle("/", handler)
+```
+
 ### Install Tools
 
 ```bash

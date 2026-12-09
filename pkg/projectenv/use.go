@@ -86,22 +86,31 @@ type setup struct {
 }
 
 func Use(ctx context.Context, opts Options) (Result, error) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		return Result{}, fmt.Errorf("deps use supports macOS and Linux")
-	}
-	if (opts.Installer.OSOverride != "" && opts.Installer.OSOverride != runtime.GOOS) ||
-		(opts.Installer.ArchOverride != "" && opts.Installer.ArchOverride != runtime.GOARCH) {
-		return Result{}, fmt.Errorf("deps use requires the host platform (%s-%s)", runtime.GOOS, runtime.GOARCH)
-	}
 	project, err := discover(opts.Directory)
 	if err != nil {
 		return Result{}, err
 	}
-	if opts.Installer.AppDir == "" {
-		return Result{}, fmt.Errorf("deps use requires an app directory")
-	}
-	if opts.Installer.AppDir, err = filepath.Abs(opts.Installer.AppDir); err != nil {
+	s, err := projectSetupFor(opts, project)
+	if err != nil {
 		return Result{}, err
+	}
+	return s.withProjectLock(ctx, s.installWorkspace)
+}
+
+func projectSetupFor(opts Options, project project) (*setup, error) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		return nil, fmt.Errorf("project toolchains support macOS and Linux")
+	}
+	if (opts.Installer.OSOverride != "" && opts.Installer.OSOverride != runtime.GOOS) ||
+		(opts.Installer.ArchOverride != "" && opts.Installer.ArchOverride != runtime.GOARCH) {
+		return nil, fmt.Errorf("project toolchains require the host platform (%s-%s)", runtime.GOOS, runtime.GOARCH)
+	}
+	if opts.Installer.AppDir == "" {
+		return nil, fmt.Errorf("project toolchains require an app directory")
+	}
+	var err error
+	if opts.Installer.AppDir, err = filepath.Abs(opts.Installer.AppDir); err != nil {
+		return nil, err
 	}
 	s := &setup{Options: opts, project: project, nodeEngine: npm.New().NodeEngine, result: Result{
 		ProjectDir: project.root,
@@ -113,12 +122,16 @@ func Use(ctx context.Context, opts Options) (Result, error) {
 	if s.Output == nil {
 		s.Output = io.Discard
 	}
-	lock, err := lockProject(ctx, opts.Installer.AppDir, project.root)
+	return s, nil
+}
+
+func (s *setup) withProjectLock(ctx context.Context, install func(context.Context) error) (Result, error) {
+	lock, err := lockProject(ctx, s.Installer.AppDir, s.project.root)
 	if err != nil {
 		return Result{}, err
 	}
 	defer func() { _ = lock.Close() }()
-	if err := s.installWorkspace(ctx); err != nil {
+	if err := install(ctx); err != nil {
 		return Result{}, err
 	}
 	return s.result, nil
