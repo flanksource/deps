@@ -35,7 +35,8 @@ type Options struct {
 	// Root is the web directory within an installed package. It defaults to dist.
 	Root string
 	// Tag selects a version and its integrity from an npm distribution tag.
-	Tag string
+	Tag         string
+	RecoveryTag string
 	// Checkout selects the package pin from the application's Git history.
 	Checkout *CheckoutOptions
 	// ViteURL proxies an existing loopback Vite server in development mode.
@@ -98,12 +99,8 @@ func Open(pkg Package, opts Options) (Bundle, error) {
 	if opts.Embedded != nil {
 		return Bundle{Files: opts.Embedded, Pin: pkg}, nil
 	}
-	root := opts.Root
-	if root == "" {
-		root = "dist"
-	}
-	if !fs.ValidPath(root) {
-		return Bundle{}, fmt.Errorf("invalid web bundle root %q", root)
+	if opts.Root != "" && !fs.ValidPath(opts.Root) {
+		return Bundle{}, fmt.Errorf("invalid web bundle root %q", opts.Root)
 	}
 	if opts.Tag != "" {
 		var err error
@@ -116,18 +113,29 @@ func Open(pkg Package, opts Options) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
+	assets, err := openPackageFiles(dir, opts.Root)
+	return Bundle{Files: assets, Pin: pkg, Release: release}, err
+}
+
+func openPackageFiles(dir, root string) (fs.FS, error) {
+	if root == "" {
+		root = "dist"
+	}
+	if !fs.ValidPath(root) {
+		return nil, fmt.Errorf("invalid web bundle root %q", root)
+	}
 	assets, err := fs.Sub(os.DirFS(dir), root)
 	if err != nil {
-		return Bundle{}, err
+		return nil, err
 	}
 	info, err := fs.Stat(assets, ".")
 	if err != nil {
-		return Bundle{}, fmt.Errorf("open web bundle root %s: %w", root, err)
+		return nil, fmt.Errorf("open web bundle root %s: %w", root, err)
 	}
 	if !info.IsDir() {
-		return Bundle{}, fmt.Errorf("web bundle root %s must be a directory", root)
+		return nil, fmt.Errorf("web bundle root %s must be a directory", root)
 	}
-	return Bundle{Files: assets, Pin: pkg, Release: release}, nil
+	return assets, nil
 }
 
 func staticHandler(assets fs.FS) (http.Handler, error) {

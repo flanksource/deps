@@ -5,6 +5,7 @@ package webassets
 import (
 	"encoding/json"
 	"encoding/pem"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +19,36 @@ import (
 )
 
 var _ = Describe("npm web bundle round trip", func() {
+	It("reopens local assets under a relocated pnpm store", func(ctx SpecContext) {
+		const name = "@example/local-site"
+		root := GinkgoT().TempDir()
+		bundle := filepath.Join(root, "www", "dist")
+		Expect(os.MkdirAll(bundle, 0o755)).To(Succeed())
+		const page = "<main>Local build</main>"
+		Expect(os.WriteFile(filepath.Join(bundle, "index.html"), []byte(page), 0o644)).To(Succeed())
+
+		first, moved := filepath.Join(root, "first"), filepath.Join(root, "moved")
+		GinkgoT().Setenv("pnpm_config_store_dir", filepath.Join(first, "store"))
+		install := installer.DefaultOptions()
+		install.TmpDir = root
+		opts := Options{Context: ctx, Directory: bundle, Installer: install, Output: GinkgoWriter}
+		pin, err := Cache(name, PublishOptions{Options: opts})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.WriteFile(filepath.Join(bundle, "index.html"), []byte("<main>Edited local build</main>"), 0o644)).To(Succeed())
+		edited, err := Cache(name, PublishOptions{Options: opts})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(edited.Version).NotTo(Equal(pin.Version))
+		Expect(os.RemoveAll(filepath.Dir(bundle))).To(Succeed())
+		Expect(os.Rename(first, moved)).To(Succeed())
+		GinkgoT().Setenv("pnpm_config_store_dir", filepath.Join(moved, "store"))
+
+		opened, err := OpenLocal(pin, opts)
+		Expect(err).NotTo(HaveOccurred())
+		contents, err := fs.ReadFile(opened.Files, "index.html")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(contents)).To(Equal(page))
+	})
+
 	It("publishes, verifies, serves and reuses a scoped bundle with real npm and pnpm", func(ctx SpecContext) {
 		const name = "@example/site"
 		const token = "local-registry-test"
@@ -77,8 +108,20 @@ var _ = Describe("npm web bundle round trip", func() {
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/app.js.map", nil))
 		Expect(response.Body.String()).To(Equal(`{"version":3}`))
 
+		original := pin
+		original.Version = "0.0.0-local"
+		recovery := opts
+		recovery.RecoveryTag = "latest"
+		GinkgoT().Setenv("pnpm_config_store_dir", filepath.Join(root, "replacement-store"))
+		fetched, err := OpenLocal(original, recovery)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(fetched.Pin).To(Equal(pin))
+
 		registry.Close()
 		GinkgoT().Setenv("NODE_AUTH_TOKEN", "")
+		offline, err := OpenLocal(original, recovery)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(offline.Pin).To(Equal(pin))
 		handler, err = Serve(pin, opts)
 		Expect(err).NotTo(HaveOccurred())
 		response = httptest.NewRecorder()
@@ -139,6 +182,7 @@ func (r *testRegistry) publish(w http.ResponseWriter, req *http.Request) {
 			dist["tarball"] = "https://" + req.Host + "/" + r.name + "/-/" + file
 		}
 	}
+	manifest.Tags["latest"] = manifest.Tags["bundle"]
 	r.metadata, _ = json.Marshal(map[string]any{"name": manifest.Name, "dist-tags": manifest.Tags, "versions": manifest.Versions})
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

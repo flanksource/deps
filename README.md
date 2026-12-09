@@ -297,6 +297,8 @@ Release serving checks the integrity pin before installing an unpacked copy unde
 
 The unpacked bundle cache is separate from `pnpm store prune`. Clear `deps-assets` when its bundles are no longer in use. A later launch can fetch the pinned bundle again as long as its registry version is still available.
 
+Go build tools can call `webassets.Cache` with a built directory to install a local package through pnpm and get a version and integrity pin. Use `webassets.OpenLocal` with that pin to load the package from the active store. Set `RecoveryTag` to install a verified registry version after eviction and remember that version for offline launches. Local installation and serving discover the store through pnpm's user configuration at the time of the call. If you relocate the store, move `deps-assets` alongside the versioned store to retain the installed packages.
+
 Go applications can mount the same handler alongside their API routes. Pass the application's shutdown context to stop Vite in development. Set `Embedded` to a filesystem rooted at the built site's `index.html` in binaries that embed their release bundle. Embedded serving needs no Node installation or registry credentials.
 
 ```go
