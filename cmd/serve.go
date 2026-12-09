@@ -25,11 +25,11 @@ func newServeCommand() *cobra.Command {
 	var opts webassets.Options
 	var addr, registry string
 	cmd := &cobra.Command{
-		Use:   "serve [pin.json]",
+		Use:   "serve [pin.json | package --tag tag]",
 		Short: "Serve a pinned web bundle or a local Vite project",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			pin, err := servePin(args, opts.Dev)
+			pin, err := servePin(args, opts)
 			if err != nil {
 				return err
 			}
@@ -43,21 +43,26 @@ func newServeCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&opts.Dev, "dev", false, "Run the local Vite project with hot reload")
+	cmd.Flags().StringVar(&opts.Tag, "tag", "", "Resolve an npm dist-tag for the named package")
 	cmd.Flags().StringVar(&opts.Directory, "dir", ".", "Vite project directory")
 	cmd.Flags().StringVar(&opts.Root, "root", "dist", "Web root inside the installed package")
 	cmd.Flags().StringVar(&registry, "registry", "", "Override the npm registry URL in the bundle pin")
 	cmd.Flags().StringVar(&addr, "listen", "127.0.0.1:8080", "HTTP listen address")
 	cmd.AddCommand(newServePublishCommand())
+	cmd.AddCommand(newServeFetchCommand())
 	return cmd
 }
 
-func servePin(args []string, dev bool) (webassets.Package, error) {
+func servePin(args []string, opts webassets.Options) (webassets.Package, error) {
 	var pin webassets.Package
-	if dev && len(args) == 0 {
+	if opts.Dev && len(args) == 0 && opts.Tag == "" {
 		return pin, nil
 	}
-	if len(args) != 1 || dev {
+	if len(args) != 1 || opts.Dev {
 		return pin, fmt.Errorf("provide a bundle pin file or use --dev")
+	}
+	if opts.Tag != "" {
+		return webassets.Package{Name: args[0]}, nil
 	}
 	data, err := os.ReadFile(args[0])
 	if err != nil {
@@ -67,6 +72,39 @@ func servePin(args []string, dev bool) (webassets.Package, error) {
 		return pin, fmt.Errorf("read bundle pin %s: %w", args[0], err)
 	}
 	return pin, nil
+}
+
+func newServeFetchCommand() *cobra.Command {
+	var directory string
+	cmd := &cobra.Command{
+		Use:   "fetch <pin.json>",
+		Short: "Stage a verified web bundle from its npm pin",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts := webassets.Options{
+				Context: cmd.Context(), Output: cmd.ErrOrStderr(),
+				Config: GetDepsConfig(), Installer: newCLIInstaller().GetOptions(),
+			}
+			pin, err := servePin(args, opts)
+			if err != nil {
+				return err
+			}
+			bundle, err := webassets.Open(pin, opts)
+			if err != nil {
+				return err
+			}
+			if err := os.Mkdir(directory, 0o755); err != nil {
+				return err
+			}
+			if err := os.CopyFS(directory, bundle.Files); err != nil {
+				return errors.Join(err, os.RemoveAll(directory))
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&directory, "dir", "", "New directory for the verified files")
+	_ = cmd.MarkFlagRequired("dir")
+	return cmd
 }
 
 func serveHTTP(pin webassets.Package, opts webassets.Options, address string) error {

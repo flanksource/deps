@@ -282,6 +282,8 @@ deps serve publish @example/site-assets \
 deps serve assets-release.json
 ```
 
+Pass `--tag` with the package name to resolve an npm dist-tag at startup. The publisher sets the `bundle` tag. CI can unpack a verified pin with `deps serve fetch assets-release.json --dir assets`. Go servers that render their own HTML can use `deps.OpenAssets` to access the bundle as a filesystem.
+
 The package version is derived from the published file paths, contents, and repository metadata. Re-publishing the same archive returns the same pin. Use the application binary's release metadata to track its Git commit independently. Source maps ship when the build emits them. GitHub Packages accepts `NODE_AUTH_TOKEN` for CI or credentials from your user-level package manager configuration. The linked workflow needs package write access to publish and read access to fetch. [GitHub Packages npm registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 Release serving checks the integrity pin before installing an unpacked copy under `deps-assets` alongside pnpm's versioned store. Later launches reuse that copy with no registry request. Set `--root` if the package stores `index.html` below a different path, such as `dist/www`. Use `--registry` to override the pin's registry for an older pin or a registry mirror.
@@ -303,6 +305,38 @@ if err != nil {
 }
 mux.Handle("/", handler)
 ```
+
+#### Select a bundle from a Go checkout
+
+Set `ServeOptions.Checkout` to resolve a release manifest from the application's Git history. Deps uses the binary's Go build revision when present and otherwise uses `HEAD`. It picks the highest stable `v*` tag with a manifest whose `source_commit` is reachable from that revision. The tag itself may point to a packaging commit that only exists in the release history.
+
+In release CI, wrap the pin printed by `deps serve publish` and include the manifest in the commit tagged with `release_version`. Set `source_commit` to the application revision before the packaging commit.
+
+```sh
+mkdir -p internal/webassets
+jq -n --arg version "$release_version" --arg source_commit "$source_commit" \
+  --slurpfile asset assets-release.json \
+  '{version: $version, source_commit: $source_commit, asset: $asset[0]}' \
+  > internal/webassets/assets-release.json
+```
+
+```go
+handler, err := deps.Serve(deps.AssetPackage{}, deps.ServeOptions{
+    Context:   ctx,
+    Dev:       dev,
+    Directory: "www",
+    Checkout: &deps.AssetCheckoutOptions{
+        Module: "github.com/example/site",
+        Remote: "origin",
+    },
+})
+if err != nil {
+    return err
+}
+mux.Handle("/", handler)
+```
+
+The default manifest path is `internal/webassets/assets-release.json`. Set `ManifestPath` to use another repository-relative path. Checkout discovery starts from the working directory. Set the checkout's `Directory` to start somewhere else, or provide `SourceDirectory` as an alternate location. Set `Revision` to select against a specific Git revision. If no local tag matches, `Remote: "origin"` also checks missing tags on a public GitHub remote without changing local refs. Omit `Remote` for local-only discovery. Dev mode starts Vite directly. Call `deps.OpenAssets` for the verified filesystem and selected release, or `deps.ResolveAssetRelease` to read the manifest before preparing assets.
 
 ### Install Tools
 
