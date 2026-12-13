@@ -42,4 +42,30 @@ var _ = Describe("installNode", func() {
 			[]string{"pnpm@" + pnpmVersion},
 		}))
 	})
+
+	It("keeps the first pnpm on PATH when a later member pins another version, installing that member with its own", func() {
+		const memberPnpm = "12.15.0"
+		root, member, appDir := GinkgoT().TempDir(), GinkgoT().TempDir(), GinkgoT().TempDir()
+		fixture(root, "package.json", `{"name":"app","packageManager":"pnpm@`+pnpmVersion+`"}`)
+		fixture(member, "package.json", `{"name":"docs","packageManager":"pnpm@`+memberPnpm+`"}`)
+		GinkgoT().Setenv("PATH", GinkgoT().TempDir())
+		node := executable(filepath.Join(appDir, "node"+cachedNode, "bin", "node"), "echo v"+cachedNode+"\n")
+		rootPnpm := executable(filepath.Join(appDir, "pnpm"+pnpmVersion, "bin", "pnpm"), "echo "+pnpmVersion+"\n")
+		otherPnpm := executable(filepath.Join(appDir, "pnpm"+memberPnpm, "bin", "pnpm"), "echo "+memberPnpm+"\n")
+
+		s := newSetup(root, appDir)
+		s.nodeEngine = func(context.Context, string, string) (string, error) { return pnpmNodeFloor, nil }
+		Expect(s.installNode(context.Background())).To(Succeed())
+		s.project = newSetup(member, appDir).project
+		Expect(s.installNode(context.Background())).To(Succeed())
+
+		Expect([]any{s.result.Tools, s.result.Environment.PathPrepend[:2]}).To(Equal([]any{
+			[]Tool{
+				{Name: "node", Version: cachedNode, Path: node},
+				{Name: "pnpm", Version: pnpmVersion, Path: rootPnpm},
+				{Name: "pnpm", Version: memberPnpm, Path: otherPnpm},
+			},
+			[]string{filepath.Dir(node), filepath.Dir(rootPnpm)},
+		}))
+	})
 })
