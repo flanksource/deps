@@ -156,6 +156,9 @@ func (s *setup) installWorkspace(ctx context.Context) error {
 	}
 	versions := make(map[string]string)
 	for _, tool := range s.result.Tools {
+		if selfSwitching(tool.Name) {
+			continue
+		}
 		if previous, found := versions[tool.Name]; found && previous != tool.Version {
 			return fmt.Errorf("workspace requires incompatible %s versions %s and %s", tool.Name, previous, tool.Version)
 		}

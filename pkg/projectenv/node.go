@@ -111,7 +111,12 @@ func (s *setup) installNodeTools(ctx context.Context, plan nodeSetup) (Tool, err
 	if err != nil {
 		return Tool{}, err
 	}
-	s.prependPath(filepath.Dir(manager.Path))
+	// pnpm runs the version each project's packageManager names
+	// (manage-package-manager-versions), so the first pnpm on PATH serves every
+	// member; one pinning another version still installs with its own binary.
+	if !selfSwitching(manager.Name) || !slices.ContainsFunc(s.result.Tools, func(t Tool) bool { return t.Name == manager.Name }) {
+		s.prependPath(filepath.Dir(manager.Path))
+	}
 	s.record(manager)
 	return manager, nil
 }
@@ -293,6 +298,10 @@ func (s *setup) nodeManager(ctx context.Context, node Tool, plan nodeSetup) (Too
 		return s.run(ctx, stage, bundled.Path, "install", "--global", "--prefix", stage, "--ignore-scripts", "--no-audit", "--no-fund", "npm@"+plan.version)
 	})
 }
+
+// selfSwitching reports whether a tool picks its own version per project, so a
+// workspace may pin it differently in different members.
+func selfSwitching(name string) bool { return name == "pnpm" }
 
 func nodeInstallArgs(manager string, locked bool) []string {
 	if manager == "pnpm" {
