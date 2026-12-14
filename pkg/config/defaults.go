@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/flanksource/deps/pkg/types"
 	"gopkg.in/yaml.v3"
+
+	"github.com/flanksource/deps/pkg/types"
 )
 
 //go:embed defaults.yaml
@@ -276,7 +277,9 @@ func LoadMergedConfig(userConfigPath string) (*types.DepsConfig, error) {
 	if err != nil {
 		// If user config doesn't exist, just return defaults
 		merged := defaultConfig
-		applyConfigPostProcessing(merged)
+		if err := applyConfigPostProcessing(merged); err != nil {
+			return nil, err
+		}
 		return merged, nil
 	}
 
@@ -284,7 +287,9 @@ func LoadMergedConfig(userConfigPath string) (*types.DepsConfig, error) {
 	merged := MergeWithDefaults(defaultConfig, userConfig)
 
 	// Apply post-processing
-	applyConfigPostProcessing(merged)
+	if err := applyConfigPostProcessing(merged); err != nil {
+		return nil, err
+	}
 
 	return merged, nil
 }

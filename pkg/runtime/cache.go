@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/flanksource/commons/xdg"
 )
 
 var (
@@ -15,14 +17,14 @@ var (
 )
 
 func init() {
-	// Initialize cache file path in user's home directory
-	homeDir, err := os.UserHomeDir()
-	if err == nil {
-		cacheFilePath = filepath.Join(homeDir, ".deps", "cache", "runtimes.json")
+	dir, err := xdg.CacheDir("deps", "runtimes.json")
+	if err != nil {
+		panic(err)
 	}
-
-	// Load cache from disk on startup
-	_ = loadCacheFromDisk()
+	cacheFilePath = dir
+	if err := loadCacheFromDisk(); err != nil {
+		panic(err)
+	}
 }
 
 // getCachedRuntime retrieves cached runtime info for a language

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"path/filepath"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -10,6 +12,20 @@ import (
 )
 
 var _ = Describe("Config", func() {
+	It("uses XDG for downloads unless a cache is configured", func() {
+		root := GinkgoT().TempDir()
+		GinkgoT().Setenv("XDG_CACHE_HOME", root)
+		cfg, err := LoadMergedConfig(filepath.Join(root, "missing.yaml"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cfg.Settings.CacheDir).To(Equal(filepath.Join(root, "deps")))
+		custom := filepath.Join(root, "custom")
+		cfg.Settings.CacheDir = custom
+		GinkgoT().Setenv("XDG_CACHE_HOME", "relative")
+		Expect(applyConfigPostProcessing(cfg)).To(Succeed())
+		Expect(cfg.Settings.CacheDir).To(Equal(custom))
+		cfg.Settings.CacheDir = ""
+		Expect(applyConfigPostProcessing(cfg)).To(MatchError(ContainSubstring("XDG_CACHE_HOME must be absolute")))
+	})
 	Describe("LoadDefaultConfig", func() {
 		It("should load embedded defaults.yaml without error", func() {
 			config, err := LoadDefaultConfig()
