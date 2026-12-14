@@ -7,8 +7,8 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/agnivade/levenshtein v1.2.1
 	github.com/bmatcuk/doublestar/v4 v4.10.0
-	github.com/flanksource/clicky v1.21.100
-	github.com/flanksource/commons v1.64.2
+	github.com/flanksource/clicky v1.21.101
+	github.com/flanksource/commons v1.67.0
 	github.com/flanksource/gomplate/v4 v4.0.3
 	github.com/google/go-github/v57 v57.0.0
 	github.com/hairyhenderson/toml v0.4.2-0.20210923231440-40456b8e66cf

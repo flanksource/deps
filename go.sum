@@ -93,10 +93,10 @@ github.com/ebitengine/purego v0.10.2 h1:W809HbnvzAxgdm+aOvlSekrM16wGCdT/e76+9tS7
 github.com/ebitengine/purego v0.10.2/go.mod h1:iIjxzd6CiRiOG0UyXP+V1+jWqUXVjPKLAI0mRfJZTmQ=
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f h1:Y/CXytFA4m6baUTXGLOoWe4PQhGxaX0KpnayAqC48p4=
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f/go.mod h1:vw97MGsxSvLiUE2X8qFplwetxpGLQrlU1Q9AUEIzCaM=
-github.com/flanksource/clicky v1.21.100 h1:QxADAHjA9Ckp+3PevJPVnKPtwTJhgVPmLvM9k8is8wY=
-github.com/flanksource/clicky v1.21.100/go.mod h1:nvsC9q11WNwDVBkGwdDLuexdBpcihl0QRvdAqMO4d2A=
-github.com/flanksource/commons v1.64.2 h1:a23fIOoicqbt+QlaALGhvpwlpFOId7kesVN4M70r21o=
-github.com/flanksource/commons v1.64.2/go.mod h1:XauWx50brQc4kK6t9OwK9JVMXy/Aq99mX6w6txASBag=
+github.com/flanksource/clicky v1.21.101 h1:MoAAlfB1GzuVehN/zigM31SykakNi37elzab87P8C8Y=
+github.com/flanksource/clicky v1.21.101/go.mod h1:nvsC9q11WNwDVBkGwdDLuexdBpcihl0QRvdAqMO4d2A=
+github.com/flanksource/commons v1.67.0 h1:cdOsM3mZYMMMTs0Lw0OGXfXlhvSF+X7C4OLdaiZH86Y=
+github.com/flanksource/commons v1.67.0/go.mod h1:4VgDi5b1qw6nTvpF9OQciwudvEpnQCa7HzHt6yasGgs=
 github.com/flanksource/gomplate/v4 v4.0.3 h1:ahZi6aJNGiDYcEpS1GMbHdEZFIfkwo9DoHcuX0bvYns=
 github.com/flanksource/gomplate/v4 v4.0.3/go.mod h1:/k3/WaWTr4Vfb1JF568R9gVum8enZrdBqv++axw780M=
 github.com/flanksource/is-healthy v1.0.93 h1:hpXkPfMXG+zawNs0HTjc/3ZIjrW7obAPDR/VoTJk59Q=

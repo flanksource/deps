@@ -6,7 +6,7 @@ require (
 	github.com/containerd/errdefs v1.0.0
 	github.com/docker/go-sdk/client v0.1.0-alpha013
 	github.com/docker/go-sdk/container v0.1.0-alpha016
-	github.com/flanksource/clicky v1.21.100
+	github.com/flanksource/clicky v1.21.101
 	github.com/flanksource/commons-db v0.1.88
 	github.com/flanksource/deps v1.0.52-0.20261116192909-7d15f95777f7
 	github.com/moby/moby/api v1.52.0
@@ -71,7 +71,7 @@ require (
 	github.com/emicklei/go-restful/v3 v3.13.0 // indirect
 	github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
-	github.com/flanksource/commons v1.64.2 // indirect
+	github.com/flanksource/commons v1.67.0 // indirect
 	github.com/flanksource/gomplate/v4 v4.0.3 // indirect
 	github.com/flanksource/is-healthy v1.0.93 // indirect
 	github.com/flanksource/kubectl-neat v1.0.4 // indirect
