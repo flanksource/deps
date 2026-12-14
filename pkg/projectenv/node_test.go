@@ -16,6 +16,33 @@ var _ = Describe("installNode", func() {
 		pnpmNodeFloor = ">=22.13"
 	)
 
+	DescribeTable("resolves Node for a pnpm lockfile without a packageManager pin",
+		func(pin, engine, expected string) {
+			root, bin, appDir := GinkgoT().TempDir(), GinkgoT().TempDir(), GinkgoT().TempDir()
+			fixture(root, "package.json", "{}")
+			fixture(root, "pnpm-lock.yaml", "lockfileVersion: '9.0'")
+			if pin != "" {
+				fixture(root, ".node-version", pin)
+			}
+			GinkgoT().Setenv("PATH", bin)
+			executable(filepath.Join(bin, "node"), "echo v"+systemNode+"\n")
+			executable(filepath.Join(bin, "pnpm"), "echo "+pnpmVersion+"\n")
+			for _, v := range []string{"24.23.0", "26.14.0"} {
+				executable(filepath.Join(appDir, "node"+v, "bin", "node"), "echo v"+v+"\n")
+			}
+			s := newSetup(root, appDir)
+			s.nodeEngine = func(_ context.Context, name, version string) (string, error) {
+				Expect(name+"@"+version).To(Equal("pnpm@"+pnpmVersion))
+				return engine, nil
+			}
+			Expect(s.installNode(context.Background())).To(Succeed())
+			Expect(s.result.Tools[0].Version).To(Equal(expected))
+		},
+		Entry("rejects obsolete PATH Node even with no engine requirement", "", "", "26.14.0"),
+		Entry("honors the resolved pnpm engine", "", ">=22 <26", "24.23.0"),
+		Entry("keeps an explicit compatible pin", "16", ">=16", systemNode),
+	)
+
 	It("selects a Node.js the pinned package manager supports when the project declares none", func() {
 		root, bin, appDir := GinkgoT().TempDir(), GinkgoT().TempDir(), GinkgoT().TempDir()
 		fixture(root, "package.json", `{"name":"web","packageManager":"pnpm@`+pnpmVersion+`+sha512.abc"}`)
