@@ -5,16 +5,18 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/flanksource/commons/xdg"
+
+	"gopkg.in/yaml.v3"
+
 	"github.com/flanksource/deps/pkg/platform"
 	"github.com/flanksource/deps/pkg/types"
-	"gopkg.in/yaml.v3"
 )
 
 const (
-	DepsFile        = "deps.yaml"
-	LockFile        = "deps-lock.yaml"
-	DefaultBinDir   = "./bin"
-	DefaultCacheDir = "~/.deps/cache"
+	DepsFile      = "deps.yaml"
+	LockFile      = "deps-lock.yaml"
+	DefaultBinDir = "./bin"
 )
 
 // LoadDepsConfig loads and parses the deps.yaml configuration file
@@ -25,7 +27,9 @@ func LoadDepsConfig(path string) (*types.DepsConfig, error) {
 	}
 
 	// Apply post-processing
-	applyConfigPostProcessing(config)
+	if err := applyConfigPostProcessing(config); err != nil {
+		return nil, err
+	}
 
 	return config, nil
 }
@@ -60,13 +64,17 @@ func loadRawConfig(path string) (*types.DepsConfig, error) {
 
 // applyConfigPostProcessing applies defaults and post-processing to a config
 // This includes setting defaults, auto-detecting managers, and expanding paths
-func applyConfigPostProcessing(config *types.DepsConfig) {
+func applyConfigPostProcessing(config *types.DepsConfig) error {
 	// Set defaults
 	if config.Settings.BinDir == "" {
 		config.Settings.BinDir = DefaultBinDir
 	}
 	if config.Settings.CacheDir == "" {
-		config.Settings.CacheDir = DefaultCacheDir
+		dir, err := xdg.CacheDir("deps")
+		if err != nil {
+			return err
+		}
+		config.Settings.CacheDir = dir
 	}
 	if config.Settings.Platform.OS == "" || config.Settings.Platform.Arch == "" {
 		config.Settings.Platform = platform.Current()
@@ -116,6 +124,7 @@ func applyConfigPostProcessing(config *types.DepsConfig) {
 			}
 		}
 	}
+	return nil
 }
 
 // SaveDepsConfig saves the deps configuration to a YAML file

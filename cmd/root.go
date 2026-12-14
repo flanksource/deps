@@ -8,14 +8,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
 	"github.com/flanksource/clicky"
 	"github.com/flanksource/commons/logger"
 	"github.com/flanksource/commons/properties"
 	"github.com/flanksource/deps/pkg/config"
 	"github.com/flanksource/deps/pkg/platform"
 	"github.com/flanksource/deps/pkg/types"
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 
 	// Register all package managers via init functions
 	_ "github.com/flanksource/deps/pkg/manager/apache"
@@ -174,7 +175,7 @@ func init() {
 	rootCmd.PersistentFlags().StringVar(&binDir, "bin-dir", defaultBinDir, "Directory to install binaries")
 	rootCmd.PersistentFlags().StringVar(&appDir, "app-dir", defaultAppDir, "Directory to install directory-mode packages")
 	rootCmd.PersistentFlags().StringVar(&tmpDir, "tmp-dir", os.TempDir(), "Directory for temporary files (will not be cleaned up on exit)")
-	rootCmd.PersistentFlags().StringVar(&cacheDir, "cache-dir", "", "Directory for download cache (default: ~/.deps/cache, empty to disable)")
+	rootCmd.PersistentFlags().StringVar(&cacheDir, "cache-dir", "", "Directory for download cache (default: $XDG_CACHE_HOME/deps)")
 	rootCmd.PersistentFlags().BoolVar(&force, "force", false, "Force reinstall even if binary exists")
 	rootCmd.PersistentFlags().BoolVarP(&assumeYes, "yes", "y", false, "Accept the system-wide installation prompt without asking")
 	rootCmd.PersistentFlags().BoolVar(&skipChecksum, "skip-checksum", false, "Skip checksum verification")

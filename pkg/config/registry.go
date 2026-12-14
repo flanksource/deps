@@ -27,7 +27,9 @@ func initGlobalRegistry() {
 		globalRegistry = MergeWithDefaults(defaultConfig, userConfig)
 	}
 
-	applyConfigPostProcessing(globalRegistry)
+	if err := applyConfigPostProcessing(globalRegistry); err != nil {
+		panic(err)
+	}
 }
 
 // GetGlobalRegistry returns the pre-loaded global registry (defaults + user config).
