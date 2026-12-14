@@ -96,6 +96,19 @@ func (s *setup) installNode(ctx context.Context) error {
 }
 
 func (s *setup) installNodeTools(ctx context.Context, plan nodeSetup) (Tool, error) {
+	if plan.version == "" && len(plan.requirements) == 0 {
+		plan.requirements = []string{"24.x || 26.x"}
+	}
+	// A lockfile identifies pnpm but doesn't pin its version. Resolve the
+	// standalone binary first so its engine participates in Node selection.
+	var manager Tool
+	if plan.manager == "pnpm" && plan.version == "" {
+		resolved, err := s.tool(ctx, toolSpec{name: "pnpm", registry: "pnpm"})
+		if err != nil {
+			return Tool{}, err
+		}
+		manager, plan.version = resolved, resolved.Version
+	}
 	engine, err := s.managerNodeEngine(ctx, plan)
 	if err != nil {
 		return Tool{}, err
@@ -107,9 +120,11 @@ func (s *setup) installNodeTools(ctx context.Context, plan nodeSetup) (Tool, err
 	}
 	s.record(node)
 	s.prependPath(filepath.Dir(node.Path))
-	manager, err := s.nodeManager(ctx, node, plan)
-	if err != nil {
-		return Tool{}, err
+	if manager.Path == "" {
+		manager, err = s.nodeManager(ctx, node, plan)
+		if err != nil {
+			return Tool{}, err
+		}
 	}
 	// pnpm runs the version each project's packageManager names
 	// (manage-package-manager-versions), so the first pnpm on PATH serves every
@@ -153,7 +168,7 @@ func appendRequirement(requirements []string, requirement string) []string {
 }
 
 // managerNodeEngine returns the Node.js requirement of the package manager
-// version the project pins, so a project that names only its package manager
+// version selected for the project, so a project that names only its package manager
 // still gets a Node.js that manager runs on. Published versions are immutable,
 // so the answer is cached under the app directory.
 func (s *setup) managerNodeEngine(ctx context.Context, plan nodeSetup) (string, error) {

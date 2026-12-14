@@ -381,6 +381,8 @@ deps install owner/repo@v1.8.0+immutable
 
 On macOS and Linux, `deps install pnpm` installs the standalone pnpm binary. `deps install vitest` installs the Vitest CLI and its dependencies using `npm` in the deps application directory. Vitest requires a compatible Node.js version and `npm` on `PATH`. Projects can still declare Vitest as a development dependency so test files can import it.
 
+For projects without a Node requirement or a pinned package manager, `deps use` selects Node 24 or 26. Set `engines.node` in `package.json` or add a `.node-version` or `.nvmrc` file to specify a different runtime. For a pnpm lockfile without a `packageManager` pin, `deps use` checks the selected pnpm version's Node requirement and caches that metadata by version.
+
 #### Containerd on Linux
 
 Choose one of these installs on amd64 or arm64. Each installs containerd 2.x, `ctr`, `containerd-shim-runc-v2` and `runc`.
