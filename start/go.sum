@@ -135,10 +135,10 @@ github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f h1:Y/CXytFA4m6
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f/go.mod h1:vw97MGsxSvLiUE2X8qFplwetxpGLQrlU1Q9AUEIzCaM=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
-github.com/flanksource/clicky v1.21.100 h1:QxADAHjA9Ckp+3PevJPVnKPtwTJhgVPmLvM9k8is8wY=
-github.com/flanksource/clicky v1.21.100/go.mod h1:nvsC9q11WNwDVBkGwdDLuexdBpcihl0QRvdAqMO4d2A=
-github.com/flanksource/commons v1.64.2 h1:a23fIOoicqbt+QlaALGhvpwlpFOId7kesVN4M70r21o=
-github.com/flanksource/commons v1.64.2/go.mod h1:XauWx50brQc4kK6t9OwK9JVMXy/Aq99mX6w6txASBag=
+github.com/flanksource/clicky v1.21.101 h1:MoAAlfB1GzuVehN/zigM31SykakNi37elzab87P8C8Y=
+github.com/flanksource/clicky v1.21.101/go.mod h1:nvsC9q11WNwDVBkGwdDLuexdBpcihl0QRvdAqMO4d2A=
+github.com/flanksource/commons v1.67.0 h1:cdOsM3mZYMMMTs0Lw0OGXfXlhvSF+X7C4OLdaiZH86Y=
+github.com/flanksource/commons v1.67.0/go.mod h1:4VgDi5b1qw6nTvpF9OQciwudvEpnQCa7HzHt6yasGgs=
 github.com/flanksource/commons-db v0.1.88 h1:bQunFuxGSZZ1Q8sYXxiw6NrWpYaCssrmK8lw9KYf4EE=
 github.com/flanksource/commons-db v0.1.88/go.mod h1:cTaoY4dj7CF/q32nyNCUGew7MY8gC/zI0NFIPnoBUBs=
 github.com/flanksource/deps v1.0.52-0.20261116192909-7d15f95777f7 h1:e+UVCq3g1x15qlDq2yqUoTLSByjZXX6fO4QKOcfZFV0=
