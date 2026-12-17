@@ -40,3 +40,23 @@ func validateServiceOptions(spec types.ServiceSpec, options Options) error {
 	}
 	return nil
 }
+
+var tlsServerFiles = []string{"ca.crt", "server.crt", "server.key"}
+
+// tlsFileDigests fingerprints the certificates a native server reads at startup, so
+// replacing them in place counts as a configuration change.
+func tlsFileDigests(parameters map[string]string) (map[string]string, error) {
+	if enabled, _ := strconv.ParseBool(parameters["tls"]); !enabled {
+		return nil, nil
+	}
+	digests := map[string]string{}
+	for _, name := range tlsServerFiles {
+		path := filepath.Join(parameters["tls-dir"], name)
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("TLS certificate %s: %w", name, err)
+		}
+		digests[path] = fileDigest(string(content))
+	}
+	return digests, nil
+}

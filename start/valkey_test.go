@@ -45,6 +45,37 @@ var _ = Describe("Valkey", func() {
 	)
 })
 
+var _ = Describe("native TLS configuration", func() {
+	It("changes only when a served certificate changes", func() {
+		_, spec, ok := config.GetService("valkey")
+		Expect(ok).To(BeTrue())
+		dir := GinkgoT().TempDir()
+		for _, name := range tlsServerFiles {
+			Expect(os.WriteFile(filepath.Join(dir, name), []byte("first "+name), 0o600)).To(Succeed())
+		}
+		svc := testContext(*spec, Options{Parameters: map[string]string{"tls": "true", "tls-dir": dir}})
+		before, err := baseEffectiveConfig(svc, RuntimeBinary)
+		Expect(err).NotTo(HaveOccurred())
+		same, err := baseEffectiveConfig(svc, RuntimeBinary)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(NewConfigChange(before, same)).To(BeNil())
+
+		for _, name := range tlsServerFiles {
+			Expect(os.WriteFile(filepath.Join(dir, name), []byte("second "+name), 0o600)).To(Succeed())
+			after, err := baseEffectiveConfig(svc, RuntimeBinary)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(NewConfigChange(before, after)).NotTo(BeNil(), name)
+			before = after
+		}
+	})
+	It("records no files without TLS", func() {
+		_, spec, _ := config.GetService("valkey")
+		effective, err := baseEffectiveConfig(testContext(*spec, Options{Parameters: map[string]string{"tls": "false"}}), RuntimeBinary)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(effective.Files).To(BeEmpty())
+	})
+})
+
 var _ = Describe("Valkey native runtime", Label("integration"), func() {
 	It("installs, serves authenticated commands and stops", func(ctx SpecContext) {
 		if runtime.GOOS != "linux" {
