@@ -24,6 +24,19 @@ var _ = Describe("GitHubTagsManager", func() {
 		})
 	})
 
+	It("names the asset in a checksum address", func() {
+		resolution, err := manager.Resolve(ctx, types.Package{
+			Name:          "tool",
+			Repo:          "acme/tool",
+			URLTemplate:   "https://example.com/{{.asset}}",
+			AssetPatterns: map[string]string{"linux-amd64": "tool-{{.version}}-x86_64.tar.gz"},
+			ChecksumFile:  "https://example.com/{{.asset}}.sha256",
+		}, "1.2.3", platform.Platform{OS: "linux", Arch: "amd64"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(resolution.DownloadURL).To(Equal("https://example.com/tool-1.2.3-x86_64.tar.gz"))
+		Expect(resolution.ChecksumURL).To(Equal("https://example.com/tool-1.2.3-x86_64.tar.gz.sha256"))
+	})
+
 	Describe("DiscoverVersions", func() {
 		Context("with valid repository", func() {
 			It("should return versions from tags", func() {

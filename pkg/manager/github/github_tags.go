@@ -297,6 +297,7 @@ func (m *GitHubTagsManager) Resolve(ctx context.Context, pkg types.Package, vers
 			"name":    pkg.Name,
 			"version": depstemplate.NormalizeVersion(resolvedVersion),
 			"tag":     resolvedTag,
+			"asset":   templatedPattern,
 		}
 
 		evaluatedChecksumFile, err := depstemplate.EvaluateCELOrTemplate(checksumFile, data)

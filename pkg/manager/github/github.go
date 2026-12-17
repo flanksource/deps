@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/flanksource/commons/logger"
 	"github.com/flanksource/deps/pkg/checksum"
+	depshttp "github.com/flanksource/deps/pkg/http"
 	"github.com/flanksource/deps/pkg/manager"
 	"github.com/flanksource/deps/pkg/platform"
 	depstemplate "github.com/flanksource/deps/pkg/template"
@@ -347,8 +349,46 @@ func (m *GitHubReleaseManager) Resolve(ctx context.Context, pkg types.Package, v
 		}
 	}
 
+	if version == "stable" && pkg.URLTemplate != "" && pkg.VersionFallback != "" {
+		return m.resolveStableFromTemplate(ctx, pkg, tagName, plat)
+	}
+
 	// Fallback: use go-github library for URL template cases or when REST fails
 	return m.resolveViaGoGitHub(ctx, pkg, version, tagName, plat)
+}
+
+// resolveStableFromTemplate resolves a package whose builds come from another project,
+// which can publish them days after the release itself. Like other stable installs it
+// steps back to the newest release that has a build.
+func (m *GitHubReleaseManager) resolveStableFromTemplate(ctx context.Context, pkg types.Package, tagName string, plat platform.Platform) (*types.Resolution, error) {
+	resolution, err := m.resolvePublishedTemplate(ctx, pkg, tagName, plat)
+	if manager.IsAssetNotFoundError(err) {
+		return m.resolveStableWithIteration(ctx, pkg, plat)
+	}
+	return resolution, err
+}
+
+func (m *GitHubReleaseManager) resolvePublishedTemplate(ctx context.Context, pkg types.Package, tagName string, plat platform.Platform) (*types.Resolution, error) {
+	resolution, err := m.resolveViaGoGitHub(ctx, pkg, "stable", tagName, plat)
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, resolution.DownloadURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("invalid download address for %s@%s: %w", pkg.Name, tagName, err)
+	}
+	response, err := depshttp.GetHttpClient().Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check %s@%s: %w", pkg.Name, tagName, err)
+	}
+	_ = response.Body.Close()
+	// Only 404 says the build is missing; the download reports any other failure.
+	if response.StatusCode == http.StatusNotFound {
+		return nil, &manager.ErrAssetNotFound{
+			Package: fmt.Sprintf("%s@%s", pkg.Name, tagName), AssetPattern: resolution.DownloadURL, Platform: plat.String(),
+		}
+	}
+	return resolution, nil
 }
 
 // ErrReleaseNotImmutable is returned when an immutable release is required but the
@@ -986,6 +1026,10 @@ func (i *githubReleaseIterator) FetchReleases(ctx context.Context, limit int) ([
 
 // TryResolve attempts to resolve a specific release
 func (i *githubReleaseIterator) TryResolve(ctx context.Context, release manager.ReleaseInfo) (*types.Resolution, error) {
+	if i.pkg.URLTemplate != "" {
+		return i.mgr.resolvePublishedTemplate(ctx, i.pkg, release.Tag, i.plat)
+	}
+
 	// Fetch the full release to get assets
 	rel, err := i.mgr.fetchReleaseViaREST(ctx, i.owner, i.repo, "tags/"+release.Tag)
 	if err != nil {

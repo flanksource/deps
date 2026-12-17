@@ -64,7 +64,7 @@ func LoadDefaultConfig() (*types.DepsConfig, error) {
 
 // attachServiceSpecs merges the embedded services.yaml into the registry:
 // existing entries gain a Service block, unknown keys become service-only
-// entries (no installable artifact, e.g. mysql, mssql, valkey).
+// entries (no installable artifact, e.g. mysql, mssql).
 func attachServiceSpecs(config *types.DepsConfig) error {
 	services := map[string]*types.ServiceSpec{}
 	for _, filename := range []string{"services.yaml", "services-kubernetes.yaml", "services-silo.yaml", "services-cloud-storage.yaml"} {

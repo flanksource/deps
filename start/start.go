@@ -103,7 +103,10 @@ func Start(ctx context.Context, name string, opts ...Option) (*Instance, error) 
 		if options.VolumeMode != "" {
 			return nil, fmt.Errorf("volume mode is only supported by docker and helm runtimes")
 		}
-		desiredConfig = baseEffectiveConfig(svc, kind)
+		desiredConfig, err = baseEffectiveConfig(svc, kind)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	desiredOptions := state.StartOptions{
@@ -227,11 +230,16 @@ func defaultVolumeMode(kind RuntimeKind, svc *ServiceContext, live *state.Effect
 	return ""
 }
 
-func baseEffectiveConfig(svc *ServiceContext, kind RuntimeKind) *state.EffectiveConfig {
+func baseEffectiveConfig(svc *ServiceContext, kind RuntimeKind) (*state.EffectiveConfig, error) {
+	files, err := tlsFileDigests(svc.Opts.Parameters)
+	if err != nil {
+		return nil, err
+	}
 	return &state.EffectiveConfig{
+		Files:   files,
 		Runtime: string(kind), Version: svc.Version, Parameters: cloneStrings(svc.Opts.Parameters),
 		Ports: configuredPorts(svc), Bind: bindAddress(svc), Namespace: svc.Opts.Namespace,
-	}
+	}, nil
 }
 
 func runtimeAction(ctx context.Context, runtime Runtime, prior *state.State, change *ConfigChange) string {

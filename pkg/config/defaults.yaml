@@ -1136,6 +1136,23 @@ registry:
         version_command: --version
         version_regex: 'nats-server: v(\d+\.\d+\.\d+)'
 
+    # Official builds exist for Linux only; the older Ubuntu base runs on the most distributions.
+    valkey:
+        name: valkey
+        repo: valkey-io/valkey
+        manager: github_tags
+        mode: directory
+        url_template: https://download.valkey.io/releases/{{.asset}}
+        asset_patterns:
+            linux-amd64: valkey-{{.version}}-jammy-x86_64.tar.gz
+            linux-arm64: valkey-{{.version}}-jammy-arm64.tar.gz
+        checksum_file: "https://download.valkey.io/releases/{{.asset}}.sha256"
+        symlinks:
+            - bin/valkey-server
+            - bin/valkey-cli
+        version_command: bin/valkey-server --version
+        version_regex: 'v=(\d+\.\d+\.\d+)'
+
     rclone:
         name: rclone
         repo: rclone/rclone
