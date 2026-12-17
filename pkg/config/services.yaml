@@ -82,11 +82,34 @@ services:
         type: redis
         ports: [{name: valkey, port: 6379}]
         credentials: {username: default}
-        parameters: &redisTLSParameters
-            tls: {type: bool, description: Require TLS connections, default: "false", runtimes: [docker]}
-            tls-dir: {type: string, description: Absolute directory containing CA and server/client PEM files, runtimes: [docker]}
-            tls-auth-clients: {type: bool, description: Require client certificates, default: "false", runtimes: [docker]}
+        parameters:
+            tls: {type: bool, description: Require TLS connections, default: "false", runtimes: [binary, docker]}
+            tls-dir: {type: string, description: Absolute directory containing CA and server/client PEM files, runtimes: [binary, docker]}
+            tls-auth-clients: {type: bool, description: Require client certificates, default: "false", runtimes: [binary, docker]}
         url: '{{if index .parameters "tls"}}rediss{{else}}redis{{end}}://{{.username}}:{{.password}}@{{.host}}'
+        binary:
+            command: bin/valkey-server
+            platforms: ["linux-*"] # valkey publishes no other builds
+            args:
+                - --requirepass
+                - '{{.password}}'
+                - --bind
+                - '{{.bind}}'
+                - --dir
+                - '{{.dataDir}}'
+                - --port
+                - '{{if index .parameters "tls"}}0{{else}}{{.port}}{{end}}'
+                - '{{if index .parameters "tls"}}--tls-port{{end}}'
+                - '{{if index .parameters "tls"}}{{.port}}{{end}}'
+                - '{{if index .parameters "tls"}}--tls-cert-file{{end}}'
+                - '{{if index .parameters "tls"}}{{index .parameters "tls-dir"}}/server.crt{{end}}'
+                - '{{if index .parameters "tls"}}--tls-key-file{{end}}'
+                - '{{if index .parameters "tls"}}{{index .parameters "tls-dir"}}/server.key{{end}}'
+                - '{{if index .parameters "tls"}}--tls-ca-cert-file{{end}}'
+                - '{{if index .parameters "tls"}}{{index .parameters "tls-dir"}}/ca.crt{{end}}'
+                - '{{if index .parameters "tls"}}--tls-auth-clients{{end}}'
+                - '{{if index .parameters "tls"}}{{if index .parameters "tls-auth-clients"}}yes{{else}}no{{end}}{{end}}'
+            health: {stdout_match: "Ready to accept connections", timeout: 60s}
         docker:
             image: "valkey/valkey:{{.version}}"
             args: &redisTLSArgs
@@ -131,7 +154,10 @@ services:
         type: redis
         ports: [{name: redis, port: 6379}]
         credentials: {username: default}
-        parameters: *redisTLSParameters
+        parameters: &redisTLSParameters
+            tls: {type: bool, description: Require TLS connections, default: "false", runtimes: [docker]}
+            tls-dir: {type: string, description: Absolute directory containing CA and server/client PEM files, runtimes: [docker]}
+            tls-auth-clients: {type: bool, description: Require client certificates, default: "false", runtimes: [docker]}
         url: '{{if index .parameters "tls"}}rediss{{else}}redis{{end}}://{{.username}}:{{.password}}@{{.host}}'
         docker:
             image: 'redis:{{.version}}'

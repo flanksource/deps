@@ -767,7 +767,7 @@ deps run --runtime-version=">=7.0" advanced.ps1
 
 Named host ports can be isolated with `--ports s3=19000,console=19001` or the Go API `start.WithPorts(map[string]int{"s3": 19000, "console": 19001})`. The primary `--port` option remains available; conflicting primary overrides fail. Use `--instance-id` alongside a separate `--state-dir` to isolate container resources. The GitHub Action accepts the corresponding `ports` map and `instance_id` option.
 
-MongoDB (`mongodb`), Redis (`redis`) and Valkey (`valkey`) provide container TLS with `--tls --tls-dir /absolute/certificates`. The directory contains `ca.crt`, `server.crt`, `server.key`, `server.pem` (certificate and key), `client.crt`, `client.key`, and `client.pem`. Use `--tls-auth-clients` for mTLS. Certificates are copied through the Docker API before startup, including for remote Docker contexts; authenticated readiness probes use the same TLS configuration. Service state records file fingerprints rather than certificate contents.
+MongoDB (`mongodb`), Redis (`redis`) and Valkey (`valkey`) provide TLS with `--tls --tls-dir /absolute/certificates`, in containers and in Valkey's native Linux runtime. The directory contains `ca.crt`, `server.crt`, `server.key`, `server.pem` (certificate and key), `client.crt`, `client.key`, and `client.pem`. Use `--tls-auth-clients` for mTLS. For containers, certificates are copied through the Docker API before startup, including for remote Docker contexts; authenticated readiness probes use the same TLS configuration. Service state records file fingerprints rather than certificate contents.
 
 `deps start` and its alias `deps services` forward the complete `deps-start` CLI, installing it on demand. For example, `deps services silo`, `deps start silo --runtime docker`, and `deps services stop silo`. Existing `deps svc` commands remain available.
 
@@ -893,7 +893,7 @@ deps-start start nats@2.11
 deps-start postgres@17 --update
 
 # lifecycle
-deps-start valkey             # docker runtime (valkey has no binary artifact)
+deps-start valkey             # native build on Linux, docker runtime elsewhere
 deps-start list
 deps-start info valkey
 deps-start logs valkey -f

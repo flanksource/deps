@@ -83,7 +83,7 @@ var _ = Describe("docker runtime", Label("integration"), func() {
 	})
 
 	It("rejects unsupported runtimes with a helpful error", func() {
-		_, err := Start(ctx, "valkey", WithStateDir(stateDir), WithRuntime(RuntimeBinary))
+		_, err := Start(ctx, "mysql", WithStateDir(stateDir), WithRuntime(RuntimeBinary))
 		Expect(err).To(HaveOccurred())
 		Expect(strings.Contains(err.Error(), "docker, helm")).To(BeTrue())
 	})

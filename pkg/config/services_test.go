@@ -38,12 +38,24 @@ var _ = Describe("Service registry", func() {
 	})
 
 	It("creates service-only entries for services without artifacts", func() {
-		for _, name := range []string{"mysql", "mssql", "valkey", "rabbitmq", "ministack"} {
+		for _, name := range []string{"mysql", "mssql", "rabbitmq", "ministack"} {
 			pkg, ok := config.Registry[name]
 			Expect(ok).To(BeTrue(), name)
 			Expect(pkg.Service).ToNot(BeNil(), name)
 			Expect(pkg.Service.Binary).To(BeNil(), name+" has no binary runtime")
 			Expect(pkg.Name).To(Equal(name))
+		}
+	})
+
+	It("runs Valkey from its Linux builds, keeping TLS available in both local runtimes", func() {
+		pkg, spec, ok := GetService("valkey")
+		Expect(ok).To(BeTrue())
+		Expect(pkg.Repo).To(Equal("valkey-io/valkey"))
+		Expect(spec.Runtimes()).To(Equal([]string{"binary", "docker", "helm"}))
+		Expect(spec.Binary.Platforms).To(Equal([]string{"linux-*"}))
+		for _, name := range []string{"tls", "tls-dir", "tls-auth-clients"} {
+			Expect(spec.Parameters[name].Runtimes).To(Equal([]string{"binary", "docker"}), name)
+			Expect(config.Registry["redis"].Service.Parameters[name].Runtimes).To(Equal([]string{"docker"}), name)
 		}
 	})
 
