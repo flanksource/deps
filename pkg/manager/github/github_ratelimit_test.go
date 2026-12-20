@@ -272,6 +272,24 @@ var _ = Describe("Rate Limit Fallback", func() {
 			Expect(res.DownloadURL).To(ContainSubstring("/download/v1.7.1/postgres_v1.7.1_linux_amd64.tar.gz"))
 		})
 
+		It("uses the bare tag when the repository tags releases without a v prefix", func() {
+			uv := types.Package{
+				Name:          "uv",
+				Repo:          "astral-sh/uv",
+				ChecksumFile:  "{{.asset}}.sha256",
+				AssetPatterns: map[string]string{"linux-amd64": "uv-x86_64-unknown-linux-gnu.tar.gz"},
+			}
+			res, err := mgr.resolveWithoutAPI(ctx, uv, "astral-sh", "uv", "0.11.26", plat)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.DownloadURL).To(Equal("https://github.com/astral-sh/uv/releases/download/0.11.26/uv-x86_64-unknown-linux-gnu.tar.gz"))
+			Expect(res.ChecksumURL).To(Equal("https://github.com/astral-sh/uv/releases/download/0.11.26/uv-x86_64-unknown-linux-gnu.tar.gz.sha256"))
+		})
+
+		It("fails when neither the v-prefixed nor the bare tag is a release", func() {
+			_, err := mgr.resolveWithoutAPI(ctx, pkg, "flanksource", "mission-control-plugins", "0.0.0-missing", plat)
+			Expect(err).To(MatchError(ContainSubstring("v0.0.0-missing or 0.0.0-missing")))
+		})
+
 		It("defers 'stable' to the REST path", func() {
 			_, err := mgr.resolveWithoutAPI(ctx, pkg, "flanksource", "mission-control-plugins", "stable", plat)
 			Expect(err).To(HaveOccurred())
