@@ -176,7 +176,18 @@ func (i *Installer) Install(name, version string, t *task.Task) error {
 
 // InstallWithResult installs a single tool and returns detailed installation result. name
 // may carry an asset hint: "owner/repo#asset".
-func (i *Installer) InstallWithResult(name, version string, t *task.Task) (*types.InstallResult, error) {
+func (i *Installer) InstallWithResult(name, version string, t *task.Task) (result *types.InstallResult, err error) {
+	if t != nil {
+		defer func() {
+			if err != nil {
+				t.Errorf("%v", err)
+				t.Failed()
+			} else {
+				t.Success()
+			}
+		}()
+	}
+
 	tool, err := parseToolArg(name, version)
 	if err != nil {
 		return &types.InstallResult{Status: types.InstallStatusFailed, Error: err}, err
@@ -185,7 +196,7 @@ func (i *Installer) InstallWithResult(name, version string, t *task.Task) (*type
 	if err != nil {
 		return &types.InstallResult{Status: types.InstallStatusFailed, Error: err}, err
 	}
-	result, err := i.installToolWithResult(tools[0], t)
+	result, err = i.installToolWithResult(tools[0], t)
 	if err != nil {
 		return result, err
 	}
@@ -349,10 +360,6 @@ func (i *Installer) installToolWithResult(tool ToolSpec, t *task.Task) (*types.I
 	if err == nil {
 		tool.Version = result.Version.Version
 		err = scoped.installExtraFiles(tool, pkg)
-		if err != nil && t != nil {
-			t.Errorf("%v", err)
-			t.Failed()
-		}
 	}
 	if err != nil {
 		result.Status = types.InstallStatusFailed
@@ -508,7 +515,6 @@ func (i *Installer) preparePackageInstallation(ctx context.Context, name, versio
 		} else if preview.ExistingPath != "" {
 			t.Infof("Found %s on %s: %s", name, preview.ExistingSource, preview.ExistingPath)
 		}
-		t.Success()
 		return preview, mgr, nil
 	}
 
@@ -986,9 +992,7 @@ func (i *Installer) finalizeInstallation(resolvedVersion, finalPath string, pkg 
 		}
 	}
 
-	// Mark task successful only after all operations (including post-processing) complete
-	t.SetDescription(fmt.Sprintf("Successfully installed to %s", finalPath))
-	t.Success()
+	t.SetDescription(fmt.Sprintf("Installed to %s", finalPath))
 
 	return nil
 }

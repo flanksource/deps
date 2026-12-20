@@ -49,8 +49,22 @@ var _ = Describe("containerd installation", func() {
 		Expect(os.WriteFile(filepath.Join(app, "config-btrfs.toml"), []byte("modified"), 0644)).To(Succeed())
 
 		installTask := &task.Task{}
-		result, err := inst.installToolWithResult(ToolSpec{Name: "containerd", Version: "any", Profile: "btrfs"}, installTask)
+		result, err := inst.InstallWithResult("containerd[btrfs]", "any", installTask)
 		Expect(err).To(MatchError(ContainSubstring("refusing to overwrite modified")))
+		Expect(result.Status).To(Equal(types.InstallStatusFailed))
+		Expect(installTask.Status()).To(Equal(task.StatusFailed))
+	})
+
+	It("marks the shared task failed when an installed package's bundled runtime fails", func() {
+		inst.options.BinDir = GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(inst.options.BinDir, "containerd"), nil, 0644)).To(Succeed())
+		runtime := defaults.Registry["runc"]
+		runtime.Manager = "unknown-manager"
+		defaults.Registry["runc"] = runtime
+
+		installTask := &task.Task{}
+		result, err := inst.InstallWithResult("containerd", "any", installTask)
+		Expect(err).To(MatchError(ContainSubstring("install runc for containerd")))
 		Expect(result.Status).To(Equal(types.InstallStatusFailed))
 		Expect(installTask.Status()).To(Equal(task.StatusFailed))
 	})
