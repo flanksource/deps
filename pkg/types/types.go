@@ -85,6 +85,8 @@ type Package struct {
 	Extra map[string]interface{} `json:"extra,omitempty" yaml:"extra,omitempty"`
 	// Extras names optional groups of registry packages installed alongside this package.
 	Extras map[string][]string `json:"extras,omitempty" yaml:"extras,omitempty"`
+	// ExtraFiles adds configuration files to the application directory for selected extras.
+	ExtraFiles map[string]map[string]string `json:"extra_files,omitempty" yaml:"extra_files,omitempty"`
 	// FallbackVersion is used when GitHub API rate limits are reached (defaults to "latest")
 	FallbackVersion string `json:"fallback_version,omitempty" yaml:"fallback_version,omitempty"`
 	// Service describes how to run this package as a long-lived service (consumed by deps-start)

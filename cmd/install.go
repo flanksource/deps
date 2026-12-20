@@ -35,6 +35,8 @@ Examples:
   deps install kubectl@v1.28.0       # Install kubectl version v1.28.0
   deps install jq yq@v4.16.2 kind    # Install multiple tools
   deps install 'gavel[linters]'     # Install Gavel and its linters (requires Node.js and npm on PATH)
+  deps install containerd           # Install containerd, ctr, the runtime shim and runc on Linux
+  deps install 'containerd[btrfs]'  # Include config-btrfs.toml (also available as containerd[zfs])
   deps install --asset 'cli-linux*' owner/repo
   deps install --release-filter 'v2*' owner/repo
   deps install owner/repo#opensearch@v1.8.0   # Pick the release asset named/prefixed opensearch
