@@ -381,6 +381,22 @@ deps install owner/repo@v1.8.0+immutable
 
 On macOS and Linux, `deps install pnpm` installs the standalone pnpm binary. `deps install vitest` installs the Vitest CLI and its dependencies using `npm` in the deps application directory. Vitest requires a compatible Node.js version and `npm` on `PATH`. Projects can still declare Vitest as a development dependency so test files can import it.
 
+#### Containerd on Linux
+
+Choose one of these installs on amd64 or arm64. Each installs containerd 2.x, `ctr`, `containerd-shim-runc-v2` and `runc`.
+
+```sh
+deps install containerd
+deps install 'containerd[btrfs]'
+deps install 'containerd[zfs]'
+```
+
+Pin releases independently with `deps install 'containerd[btrfs]@v2.2.1' runc@v1.3.3`.
+
+The variants add `config-btrfs.toml` or `config-zfs.toml` under `<app-dir>/containerd/`. Each config requires its snapshotter and selects it for CRI. Prepare the [snapshotter filesystem](https://github.com/containerd/containerd/blob/main/docs/snapshotters/README.md) on the host first. Installation leaves mounts and running services unchanged.
+
+For example, after a system-wide Btrfs install with `--system`, start a new daemon with `containerd --config /usr/local/containerd/config-btrfs.toml` and verify the plugin with `ctr plugins ls`. Clients using the native API must select the snapshotter themselves.
+
 #### Pinning GitHub releases
 
 A version can be a full 40-character commit SHA. deps finds the tags pointing at that commit (an annotated tag by the commit it peels to) and installs the newest one that has a release. Short SHAs are rejected because they don't name exactly one commit.

@@ -193,6 +193,9 @@ func mergePackage(defaultPkg, userPkg types.Package) types.Package {
 	if userPkg.Extras != nil {
 		merged.Extras = userPkg.Extras
 	}
+	if userPkg.ExtraFiles != nil {
+		merged.ExtraFiles = userPkg.ExtraFiles
+	}
 	if len(userPkg.Extra) > 0 {
 		if merged.Extra == nil {
 			merged.Extra = make(map[string]interface{})

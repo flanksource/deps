@@ -38,7 +38,8 @@ import (
 // ToolSpec represents a tool with optional asset hint and version, written as
 // name[#asset][@version][+immutable].
 type ToolSpec struct {
-	Name string
+	Name    string
+	Profile string
 	// Asset selects the GitHub release asset by exact name or prefix, e.g. "opensearch"
 	// in "flanksource/mission-control-plugins#opensearch@v1.8.0".
 	Asset   string
@@ -169,11 +170,8 @@ func parseToolArg(name, version string) (ToolSpec, error) {
 // Install installs a single tool with task progress tracking. name may carry an asset
 // hint: "owner/repo#asset".
 func (i *Installer) Install(name, version string, t *task.Task) error {
-	tool, err := parseToolArg(name, version)
-	if err != nil {
-		return err
-	}
-	return i.installTool(tool, t)
+	_, err := i.InstallWithResult(name, version, t)
+	return err
 }
 
 // InstallWithResult installs a single tool and returns detailed installation result. name
@@ -183,7 +181,22 @@ func (i *Installer) InstallWithResult(name, version string, t *task.Task) (*type
 	if err != nil {
 		return &types.InstallResult{Status: types.InstallStatusFailed, Error: err}, err
 	}
-	return i.installToolWithResult(tool, t)
+	tools, err := i.resolveTools([]ToolSpec{tool})
+	if err != nil {
+		return &types.InstallResult{Status: types.InstallStatusFailed, Error: err}, err
+	}
+	result, err := i.installToolWithResult(tools[0], t)
+	if err != nil {
+		return result, err
+	}
+	for _, member := range tools[1:] {
+		if err := i.installTool(member, t); err != nil {
+			result.Status = types.InstallStatusFailed
+			result.Error = fmt.Errorf("install %s for %s: %w", member.Name, name, err)
+			return result, result.Error
+		}
+	}
+	return result, nil
 }
 
 // forTool returns the installer to use for tool: its asset hint becomes the only asset
@@ -308,15 +321,8 @@ func (i *Installer) InstallFromConfig(t *task.Task) error {
 
 // installTool handles the installation of a single tool
 func (i *Installer) installTool(tool ToolSpec, t *task.Task) error {
-	scoped, err := i.forTool(tool)
-	if err != nil {
-		return err
-	}
-	name, pkg, err := scoped.lookupPackage(tool.Name)
-	if err != nil {
-		return err
-	}
-	return scoped.installWithNewPackageManager(context.Background(), name, tool.Version, pkg, t)
+	_, err := i.installToolWithResult(tool, t)
+	return err
 }
 
 // installToolWithResult handles the installation of a single tool and returns detailed result
@@ -340,6 +346,13 @@ func (i *Installer) installToolWithResult(tool ToolSpec, t *task.Task) (*types.I
 	}
 
 	err = scoped.installWithNewPackageManagerWithResult(context.Background(), name, tool.Version, pkg, t, result)
+	if err == nil {
+		tool.Version = result.Version.Version
+		err = scoped.installExtraFiles(tool, pkg)
+	}
+	if err != nil {
+		result.Status = types.InstallStatusFailed
+	}
 	result.Duration = time.Since(startTime)
 	result.Error = err
 	return result, err

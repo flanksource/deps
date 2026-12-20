@@ -252,6 +252,44 @@ registry:
             linux-amd64: yaml_linux-amd64
             linux-arm64: yaml_linux-arm64
             windows-amd64: yaml_windows-amd64.exe
+    containerd:
+        repo: containerd/containerd
+        mode: directory
+        version_expr: 'tag.startsWith("v2.") && !prerelease'
+        asset_patterns:
+            linux-amd64: containerd-{{.version}}-linux-amd64.tar.gz
+            linux-arm64: containerd-{{.version}}-linux-arm64.tar.gz
+        checksum_file: "{{.asset}}.sha256sum"
+        symlinks: [containerd, ctr, containerd-shim-runc-v2]
+        version_command: ./containerd --version
+        version_regex: 'containerd .* v?(\d+\.\d+\.\d+)'
+        extras:
+            default: [runc]
+            btrfs: [runc]
+            zfs: [runc]
+        extra_files:
+            btrfs:
+                config-btrfs.toml: |
+                    version = 3
+                    required_plugins = ["io.containerd.snapshotter.v1.btrfs"]
+                    [plugins."io.containerd.cri.v1.images"]
+                      snapshotter = "btrfs"
+            zfs:
+                config-zfs.toml: |
+                    version = 3
+                    required_plugins = ["io.containerd.snapshotter.v1.zfs"]
+                    [plugins."io.containerd.cri.v1.images"]
+                      snapshotter = "zfs"
+
+    runc:
+        repo: opencontainers/runc
+        asset_patterns:
+            linux-amd64: runc.amd64
+            linux-arm64: runc.arm64
+        checksum_file: runc.sha256sum
+        version_command: --version
+        version_regex: 'runc version v?(\d+\.\d+\.\d+)'
+
     k3s:
         name: k3s
         repo: k3s-io/k3s
