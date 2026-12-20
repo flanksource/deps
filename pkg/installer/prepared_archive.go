@@ -35,6 +35,9 @@ func (i *Installer) installPreparedArchive(ctx context.Context, preparer manager
 		return "", fmt.Errorf("set permissions on %s application directory: %w", pkg.Name, err)
 	}
 
+	if err := i.checkExtraFilesBeforeReplacement(pkg, resolution.Version); err != nil {
+		return "", err
+	}
 	target := filepath.Join(i.options.AppDir, pkg.FolderName(resolution.Version))
 	if err := i.moveSingleDirectory(stage, target, t); err != nil {
 		return "", err
