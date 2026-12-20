@@ -349,6 +349,10 @@ func (i *Installer) installToolWithResult(tool ToolSpec, t *task.Task) (*types.I
 	if err == nil {
 		tool.Version = result.Version.Version
 		err = scoped.installExtraFiles(tool, pkg)
+		if err != nil && t != nil {
+			t.Errorf("%v", err)
+			t.Failed()
+		}
 	}
 	if err != nil {
 		result.Status = types.InstallStatusFailed
@@ -799,6 +803,9 @@ func (i *Installer) downloadPackage(ctx context.Context, name, resolvedVersion s
 	} else if pkg.Mode == "directory" {
 		// A bare binary in directory mode is its app directory's only file, so the
 		// same symlinks expose it as they expose the binary of an archive release.
+		if err := i.checkExtraFilesBeforeReplacement(pkg, resolvedVersion); err != nil {
+			return "", err
+		}
 		appPath := filepath.Join(i.options.AppDir, pkg.FolderName(resolvedVersion))
 		if err := os.RemoveAll(appPath); err != nil {
 			return "", fmt.Errorf("failed to remove existing app directory %s: %w", appPath, err)
@@ -1010,6 +1017,9 @@ func (i *Installer) handleArchiveInstallation(downloadPath, name, resolvedVersio
 	if resolvedPkg.Mode == "directory" {
 		t.SetDescription("Installing directory")
 
+		if err := i.checkExtraFilesBeforeReplacement(resolvedPkg, resolvedVersion); err != nil {
+			return "", err
+		}
 		// Move entire directory to app-dir/{package-name}/ (or app-dir/{name}{version}/ when versioned)
 		targetDir := filepath.Join(i.options.AppDir, resolvedPkg.FolderName(resolvedVersion))
 		if err := i.moveExtractedDirectory(workDir, targetDir, t); err != nil {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/flanksource/deps/pkg/types"
@@ -96,13 +97,66 @@ func (i *Installer) packageExtra(name, extra string) ([]string, error) {
 	return members, nil
 }
 
+func isExtraPathComponent(name string) bool {
+	return filepath.IsLocal(name) && filepath.Base(name) == name && name != "."
+}
+
+func (i *Installer) checkExtraFilesBeforeReplacement(pkg types.Package, version string) (result error) {
+	if len(pkg.ExtraFiles) == 0 {
+		return nil
+	}
+	folder := pkg.FolderName(version)
+	if !isExtraPathComponent(folder) {
+		return fmt.Errorf("invalid profile directory %q", folder)
+	}
+	defaults := make(map[string][]string)
+	for _, files := range pkg.ExtraFiles {
+		for name, data := range files {
+			if !isExtraPathComponent(name) {
+				return fmt.Errorf("invalid extra filename %q", name)
+			}
+			defaults[name] = append(defaults[name], data)
+		}
+	}
+
+	root, err := os.OpenRoot(i.options.AppDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { result = errors.Join(result, root.Close()) }()
+	for name, contents := range defaults {
+		path := filepath.Join(folder, name)
+		info, err := root.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("refusing to replace non-regular profile file %s", path)
+		}
+		existing, err := root.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(contents, string(existing)) {
+			return fmt.Errorf("refusing to replace directory containing modified %s", path)
+		}
+	}
+	return nil
+}
+
 func (i *Installer) installExtraFiles(tool ToolSpec, pkg types.Package) (result error) {
 	if tool.Profile == "" {
 		return nil
 	}
 	files := pkg.ExtraFiles[tool.Profile]
 	folder := pkg.FolderName(tool.Version)
-	if pkg.Mode != "directory" || len(files) == 0 || !filepath.IsLocal(folder) || filepath.Base(folder) != folder || folder == "." {
+	if pkg.Mode != "directory" || len(files) == 0 || !isExtraPathComponent(folder) {
 		return fmt.Errorf("invalid file extra %s[%s]", tool.Name, tool.Profile)
 	}
 	root, err := os.OpenRoot(i.options.AppDir)
@@ -111,7 +165,7 @@ func (i *Installer) installExtraFiles(tool ToolSpec, pkg types.Package) (result 
 	}
 	defer func() { result = errors.Join(result, root.Close()) }()
 	for name, data := range files {
-		if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
+		if !isExtraPathComponent(name) {
 			return fmt.Errorf("invalid extra filename %q", name)
 		}
 		path := filepath.Join(folder, name)

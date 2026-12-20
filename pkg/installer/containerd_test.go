@@ -1,9 +1,12 @@
 package installer
 
 import (
+	"archive/tar"
+	"context"
 	"os"
 	"path/filepath"
 
+	"github.com/flanksource/clicky/task"
 	"github.com/flanksource/deps/pkg/config"
 	"github.com/flanksource/deps/pkg/types"
 	. "github.com/onsi/ginkgo/v2"
@@ -37,6 +40,54 @@ var _ = Describe("containerd installation", func() {
 		_, err := inst.ResolveInstallTools([]string{"containerd[btrfs]", "containerd[zfs]"})
 		Expect(err).To(MatchError(ContainSubstring("conflicting extras")))
 	})
+
+	It("marks the task failed when an installed package refuses a profile write", func() {
+		inst.options.BinDir = GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(inst.options.BinDir, "containerd"), nil, 0644)).To(Succeed())
+		app := filepath.Join(inst.options.AppDir, "containerd")
+		Expect(os.Mkdir(app, 0755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(app, "config-btrfs.toml"), []byte("modified"), 0644)).To(Succeed())
+
+		installTask := &task.Task{}
+		result, err := inst.installToolWithResult(ToolSpec{Name: "containerd", Version: "any", Profile: "btrfs"}, installTask)
+		Expect(err).To(MatchError(ContainSubstring("refusing to overwrite modified")))
+		Expect(result.Status).To(Equal(types.InstallStatusFailed))
+		Expect(installTask.Status()).To(Equal(task.StatusFailed))
+	})
+
+	DescribeTable("leaves the application directory intact when a profile was edited", func(asset string) {
+		const version = "v2.2.1"
+		inst.options.TmpDir = GinkgoT().TempDir()
+		inst.options.BinDir = GinkgoT().TempDir()
+		pkg := defaults.Registry["containerd"]
+		app := filepath.Join(inst.options.AppDir, pkg.Name)
+		profile := filepath.Join(app, "config-zfs.toml")
+		Expect(os.Mkdir(app, 0755)).To(Succeed())
+		Expect(os.WriteFile(profile, []byte("modified"), 0644)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(app, "existing-binary"), nil, 0644)).To(Succeed())
+
+		resolution := &types.Resolution{Package: pkg, Version: version}
+		var err error
+		if asset == "" {
+			_, err = inst.downloadPackage(context.Background(), pkg.Name, version, resolution, &task.Task{})
+		} else {
+			archive := filepath.Join(inst.options.TmpDir, "containerd.tar")
+			file, createErr := os.Create(archive)
+			Expect(createErr).NotTo(HaveOccurred())
+			writer := tar.NewWriter(file)
+			Expect(writer.WriteHeader(&tar.Header{Name: asset, Mode: 0755})).To(Succeed())
+			Expect(writer.Close()).To(Succeed())
+			Expect(file.Close()).To(Succeed())
+			_, err = inst.handleArchiveInstallation(archive, pkg.Name, version, resolution, pkg, &task.Task{})
+		}
+		Expect(err).To(MatchError(ContainSubstring("modified containerd" + string(filepath.Separator) + "config-zfs.toml")))
+		Expect(os.ReadFile(profile)).To(Equal([]byte("modified")))
+		Expect(filepath.Join(app, "existing-binary")).To(BeAnExistingFile())
+	},
+		Entry("single archive directory", "bin/containerd"),
+		Entry("flat archive", "containerd"),
+		Entry("bare binary", ""),
+	)
 
 	DescribeTable("installs the selected snapshotter config with independent runtime versions", func(driver string) {
 		tools, err := inst.ResolveInstallTools([]string{"containerd[" + driver + "]@v2.2.1", "runc@v1.3.3"})
