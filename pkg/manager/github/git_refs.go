@@ -93,6 +93,47 @@ func ResolveLatestTagViaRedirect(ctx context.Context, owner, repo string) (strin
 	return tag, nil
 }
 
+// ResolvePinnedTagViaRelease finds the release tag of a pinned version with no REST API call,
+// trying the v-prefixed tag before the bare version (astral-sh/uv tags releases "0.11.26").
+func ResolvePinnedTagViaRelease(ctx context.Context, owner, repo, version string) (string, error) {
+	bare := strings.TrimPrefix(version, "v")
+	candidates := []string{"v" + bare, bare}
+	for _, tag := range candidates {
+		exists, err := releaseTagExists(ctx, owner, repo, tag)
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			return tag, nil
+		}
+	}
+	return "", fmt.Errorf("no release tagged %s for %s/%s", strings.Join(candidates, " or "), owner, repo)
+}
+
+func releaseTagExists(ctx context.Context, owner, repo, tag string) (bool, error) {
+	releaseURL := fmt.Sprintf("https://github.com/%s/%s/releases/tag/%s", owner, repo, url.PathEscape(tag))
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, releaseURL, nil)
+	if err != nil {
+		return false, fmt.Errorf("failed to create request: %w", err)
+	}
+	req.Header.Set("User-Agent", "flanksource/deps")
+	client := *gitRefsHTTPClient()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		return false, fmt.Errorf("failed to check release %s for %s/%s: %w", tag, owner, repo, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return true, nil
+	case http.StatusNotFound:
+		return false, nil
+	default:
+		return false, fmt.Errorf("unexpected status %d checking release %s for %s/%s", resp.StatusCode, tag, owner, repo)
+	}
+}
+
 // DiscoverVersionsViaGit fetches tags from a GitHub repository using the git HTTP protocol.
 // This avoids GitHub API rate limits by using the git-upload-pack protocol.
 // URL format: https://github.com/{owner}/{repo}.git/info/refs?service=git-upload-pack

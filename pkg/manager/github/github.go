@@ -1254,8 +1254,11 @@ func (m *GitHubReleaseManager) resolveWithoutAPI(ctx context.Context, pkg types.
 		// "stable" needs the release list to pick the first non-prerelease; defer to REST.
 		return nil, fmt.Errorf("no-API path does not support %q", version)
 	default:
-		// Pinned version: derive the tag (typically "v"+version) and build deterministically.
-		resolution, err = m.buildFallbackResolution(pkg, version, plat)
+		tag, tagErr := ResolvePinnedTagViaRelease(ctx, owner, repo, version)
+		if tagErr != nil {
+			return nil, tagErr
+		}
+		resolution, err = m.buildDeterministicResolution(pkg, version, tag, plat)
 	}
 
 	if err != nil {
