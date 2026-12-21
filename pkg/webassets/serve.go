@@ -43,6 +43,9 @@ type Options struct {
 	ViteURL string
 	// Embedded contains index.html at its root and takes precedence over the registry.
 	Embedded fs.FS
+	// Binary is the application name WEB_ASSETS_BASE substitutes for {binary}; it
+	// defaults to the running executable's name.
+	Binary string
 	// DevEnv contains KEY=value entries for the Vite process.
 	DevEnv    []string
 	Output    io.Writer
@@ -85,6 +88,9 @@ func proxyVite(origin string) (http.Handler, error) {
 
 // Open resolves the asset filesystem without requiring an HTML entry point.
 func Open(pkg Package, opts Options) (Bundle, error) {
+	if bundle, ok, err := openWebAssetsBase(opts); ok || err != nil {
+		return bundle, err
+	}
 	var release *Release
 	if opts.Checkout != nil {
 		if pkg != (Package{}) || opts.Tag != "" || opts.Embedded != nil {
