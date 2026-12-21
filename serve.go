@@ -15,6 +15,10 @@ type (
 	ServeOptions         = webassets.Options
 )
 
+// WebAssetsBaseEnv names the template of locally built bundles, such as
+// /cache/{binary}/.bin/web-assets, that OpenAssets and Serve prefer.
+const WebAssetsBaseEnv = webassets.WebAssetsBaseEnv
+
 // ResolveAssetRelease selects a release manifest for a Go source checkout.
 func ResolveAssetRelease(ctx context.Context, opts AssetCheckoutOptions) (AssetRelease, error) {
 	return webassets.ResolveAssetRelease(ctx, opts)
