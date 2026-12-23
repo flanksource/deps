@@ -32,7 +32,7 @@ var _ = Describe("installNode", func() {
 			}
 			s := newSetup(root, appDir)
 			s.nodeEngine = func(_ context.Context, name, version string) (string, error) {
-				Expect(name+"@"+version).To(Equal("pnpm@"+pnpmVersion))
+				Expect(name + "@" + version).To(Equal("pnpm@" + pnpmVersion))
 				return engine, nil
 			}
 			Expect(s.installNode(context.Background())).To(Succeed())
@@ -42,6 +42,37 @@ var _ = Describe("installNode", func() {
 		Entry("honors the resolved pnpm engine", "", ">=22 <26", "24.23.0"),
 		Entry("keeps an explicit compatible pin", "16", ">=16", systemNode),
 	)
+
+	Describe("finding an unpinned pnpm", func() {
+		const node24 = "24.23.0"
+		var bin, appDir, node string
+		var s *setup
+		BeforeEach(func() {
+			root := GinkgoT().TempDir()
+			bin, appDir = GinkgoT().TempDir(), GinkgoT().TempDir()
+			fixture(root, "package.json", "{}")
+			fixture(root, "pnpm-lock.yaml", "lockfileVersion: '9.0'")
+			GinkgoT().Setenv("PATH", bin)
+			node = executable(filepath.Join(appDir, "node"+node24, "bin", "node"), "echo v"+node24+"\n")
+			s = newSetup(root, appDir)
+			s.nodeEngine = func(context.Context, string, string) (string, error) { return pnpmNodeFloor, nil }
+		})
+
+		It("runs a pnpm launcher on PATH with an installed Node", func() {
+			pnpm := executable(filepath.Join(bin, "pnpm"), "node --version >/dev/null || exit 1\necho "+pnpmVersion+"\n")
+			Expect(s.installNode(context.Background())).To(Succeed())
+			Expect(s.result.Tools).To(Equal([]Tool{{Name: "node", Version: node24, Path: node}, {Name: "pnpm", Version: pnpmVersion, Path: pnpm}}))
+		})
+
+		It("reports the pnpm later commands run when the selected Node brings its own", func() {
+			const bundledPnpm = "11.20.0"
+			executable(filepath.Join(bin, "pnpm"), "echo "+pnpmVersion+"\n")
+			bundled := executable(filepath.Join(filepath.Dir(node), "pnpm"), "echo "+bundledPnpm+"\n")
+			Expect(s.installNode(context.Background())).To(Succeed())
+			Expect(s.result.Tools).To(Equal([]Tool{{Name: "node", Version: node24, Path: node}, {Name: "pnpm", Version: bundledPnpm, Path: bundled}}))
+			Expect(s.result.Environment.PathPrepend[0]).To(Equal(filepath.Dir(bundled)))
+		})
+	})
 
 	It("selects a Node.js the pinned package manager supports when the project declares none", func() {
 		root, bin, appDir := GinkgoT().TempDir(), GinkgoT().TempDir(), GinkgoT().TempDir()

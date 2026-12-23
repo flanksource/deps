@@ -103,7 +103,7 @@ func (s *setup) installNodeTools(ctx context.Context, plan nodeSetup) (Tool, err
 	// standalone binary first so its engine participates in Node selection.
 	var manager Tool
 	if plan.manager == "pnpm" && plan.version == "" {
-		resolved, err := s.tool(ctx, toolSpec{name: "pnpm", registry: "pnpm"})
+		resolved, err := s.unpinnedPnpm(ctx, plan)
 		if err != nil {
 			return Tool{}, err
 		}
@@ -120,11 +120,15 @@ func (s *setup) installNodeTools(ctx context.Context, plan nodeSetup) (Tool, err
 	}
 	s.record(node)
 	s.prependPath(filepath.Dir(node.Path))
-	if manager.Path == "" {
+	switch {
+	case manager.Path == "":
 		manager, err = s.nodeManager(ctx, node, plan)
-		if err != nil {
-			return Tool{}, err
-		}
+	case !s.Installer.Force:
+		// The selected Node may bring its own pnpm, which later commands would run.
+		manager, err = s.tool(ctx, toolSpec{name: "pnpm", registry: "pnpm"})
+	}
+	if err != nil {
+		return Tool{}, err
 	}
 	// pnpm runs the version each project's packageManager names
 	// (manage-package-manager-versions), so the first pnpm on PATH serves every
@@ -288,6 +292,36 @@ func (p *nodeSetup) selectLock(root string) error {
 		}
 	}
 	return nil
+}
+
+// unpinnedPnpm resolves pnpm before Node is selected. A pnpm launcher on PATH
+// can need Node to run, so an installed Node is tried before downloading pnpm.
+func (s *setup) unpinnedPnpm(ctx context.Context, plan nodeSetup) (Tool, error) {
+	spec := toolSpec{name: "pnpm", registry: "pnpm"}
+	if s.Installer.Force {
+		return s.tool(ctx, spec)
+	}
+	anyVersion, err := depsversion.ParseConstraint("")
+	if err != nil {
+		return Tool{}, err
+	}
+	if found, ok, err := s.findTool(ctx, spec, anyVersion); ok || err != nil {
+		return found, err
+	}
+	runtime, err := depsversion.ParseConstraint(intersectNodeRequirements(plan.requirements))
+	if err != nil {
+		return Tool{}, fmt.Errorf("node version requirement: %w", err)
+	}
+	node, ok, err := s.findTool(ctx, toolSpec{name: "node", binary: "node", registry: "node"}, runtime)
+	if err != nil {
+		return Tool{}, err
+	}
+	if ok {
+		path := slices.Clone(s.result.Environment.PathPrepend)
+		defer func() { s.result.Environment.PathPrepend = path }()
+		s.prependPath(filepath.Dir(node.Path))
+	}
+	return s.tool(ctx, spec)
 }
 
 func (s *setup) nodeManager(ctx context.Context, node Tool, plan nodeSetup) (Tool, error) {
