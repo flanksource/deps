@@ -60,6 +60,20 @@ var _ = Describe("WEB_ASSETS_BASE", func() {
 		Expect(err).To(MatchError(ContainSubstring("dist")))
 	})
 
+	It("reports an unreadable page before serving", func() {
+		writeBundle("example-app")
+		page := filepath.Join(base, "example-app", ".bin", "web-assets", "dist", "index.html")
+		Expect(os.WriteFile(page, []byte("page"), 0o600)).To(Succeed())
+		Expect(os.Chmod(page, 0)).To(Succeed())
+		if file, err := os.Open(page); err == nil {
+			Expect(file.Close()).To(Succeed())
+			Skip("this user can read files without permission")
+		}
+
+		_, err := Serve(Package{}, Options{Binary: "example-app", Embedded: embedded})
+		Expect(err).To(MatchError(fs.ErrPermission))
+	})
+
 	It("names the running executable when no binary is given", func() {
 		executable := os.Args[0]
 		DeferCleanup(func() { os.Args[0] = executable })
