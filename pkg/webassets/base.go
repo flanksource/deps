@@ -20,7 +20,7 @@ const WebAssetsBaseEnv = "WEB_ASSETS_BASE"
 // for it.
 func openWebAssetsBase(opts Options) (bundle Bundle, ok bool, err error) {
 	base := os.Getenv(WebAssetsBaseEnv)
-	if base == "" {
+	if base == "" || opts.Pinned {
 		return Bundle{}, false, nil
 	}
 	dir := strings.ReplaceAll(base, "{binary}", webAssetsBaseBinary(opts))

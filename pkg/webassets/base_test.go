@@ -44,6 +44,14 @@ var _ = Describe("WEB_ASSETS_BASE", func() {
 		Expect(fs.ReadFile(bundle.Files, "app.js")).To(Equal([]byte("embedded")))
 	})
 
+	It("ignores the local bundle when the pinned sources are required", func() {
+		writeBundle("example-app")
+
+		bundle, err := Open(Package{}, Options{Binary: "example-app", Embedded: embedded, Pinned: true})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(fs.ReadFile(bundle.Files, "app.js")).To(Equal([]byte("embedded")))
+	})
+
 	It("rejects a local bundle directory without its web root", func() {
 		Expect(os.MkdirAll(filepath.Join(base, "example-app", ".bin", "web-assets"), 0o755)).To(Succeed())
 
@@ -53,6 +61,9 @@ var _ = Describe("WEB_ASSETS_BASE", func() {
 	})
 
 	It("names the running executable when no binary is given", func() {
-		Expect(webAssetsBaseBinary(Options{})).To(Equal("webassets.test"))
+		executable := os.Args[0]
+		DeferCleanup(func() { os.Args[0] = executable })
+		os.Args[0] = filepath.Join("bin", "example-app.exe")
+		Expect(webAssetsBaseBinary(Options{})).To(Equal("example-app"))
 	})
 })

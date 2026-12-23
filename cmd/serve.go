@@ -83,7 +83,7 @@ func newServeFetchCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts := webassets.Options{
-				Context: cmd.Context(), Output: cmd.ErrOrStderr(),
+				Context: cmd.Context(), Output: cmd.ErrOrStderr(), Pinned: true,
 				Config: GetDepsConfig(), Installer: newCLIInstaller().GetOptions(),
 			}
 			pin, err := servePin(args, opts)
