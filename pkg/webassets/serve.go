@@ -46,6 +46,8 @@ type Options struct {
 	// Binary is the application name WEB_ASSETS_BASE substitutes for {binary}; it
 	// defaults to the running executable's name.
 	Binary string
+	// Pinned ignores WEB_ASSETS_BASE, so only the requested sources are used.
+	Pinned bool
 	// DevEnv contains KEY=value entries for the Vite process.
 	DevEnv    []string
 	Output    io.Writer
