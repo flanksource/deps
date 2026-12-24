@@ -1188,7 +1188,7 @@ registry:
 
 #### Publisher Signature
 
-`signature_key` names a public key bundled with deps. The download must then match the detached OpenPGP signature at its own URL plus `.sig`, or the install fails:
+`signature_key` names a public key bundled with deps. The download must then match the binary (not ASCII-armored) detached OpenPGP signature at its own URL plus `.sig`, or the install fails:
 
 ```yaml
 registry:
