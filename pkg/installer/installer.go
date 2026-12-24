@@ -785,7 +785,7 @@ func (i *Installer) downloadPackage(ctx context.Context, name, resolvedVersion s
 		downloadPath = filepath.Join(i.options.TmpDir, fmt.Sprintf("deps-%s-%s%s", name, resolvedVersion, ext))
 
 		// Download with checksum verification if available
-		if err := i.downloadWithChecksum(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
+		if err := i.downloadVerified(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
 			return "", err
 		}
 	} else if pkg.WrapperScript != "" {
@@ -803,7 +803,7 @@ func (i *Installer) downloadPackage(ctx context.Context, name, resolvedVersion s
 		downloadPath = filepath.Join(appPath, filename)
 		t.SetDescription("Downloading " + filename)
 
-		if err := i.downloadWithChecksum(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
+		if err := i.downloadVerified(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
 			return "", fmt.Errorf("failed to download %s: %w", name, err)
 		}
 	} else if pkg.Mode == "directory" {
@@ -821,7 +821,7 @@ func (i *Installer) downloadPackage(ctx context.Context, name, resolvedVersion s
 		}
 		downloadPath = filepath.Join(appPath, name)
 		t.SetDescription("Downloading " + filepath.Base(resolution.DownloadURL))
-		if err := i.downloadWithChecksum(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
+		if err := i.downloadVerified(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
 			return "", fmt.Errorf("failed to download %s: %w", name, err)
 		}
 		if err := os.Chmod(downloadPath, 0755); err != nil {
@@ -836,7 +836,7 @@ func (i *Installer) downloadPackage(ctx context.Context, name, resolvedVersion s
 			t.SetDescription("Downloading " + name)
 		}
 
-		if err := i.downloadWithChecksum(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
+		if err := i.downloadVerified(resolution.DownloadURL, downloadPath, resolution.ChecksumURL, resolution, t); err != nil {
 			return "", fmt.Errorf("failed to download %s: %w", name, err)
 		}
 	}
@@ -1329,6 +1329,19 @@ func (i *Installer) resolveVersionConstraint(ctx context.Context, mgr manager.Pa
 	resolver := versionpkg.NewResolver(mgr)
 	resolved, err := resolver.ResolveConstraint(ctx, pkg, constraint, i.getPlatform())
 	return resolved.ResolvedString(), err
+}
+
+// downloadVerified downloads url to dest and checks it against its checksum and,
+// for a package with a signature_key, its publisher's signature.
+// --skip-checksum turns both off.
+func (i *Installer) downloadVerified(url, dest, checksumURL string, resolution *types.Resolution, t *task.Task) error {
+	if err := i.downloadWithChecksum(url, dest, checksumURL, resolution, t); err != nil {
+		return err
+	}
+	if i.options.SkipChecksum {
+		return nil
+	}
+	return i.verifySignature(url, dest, resolution.Package.SignatureKey, t)
 }
 
 // downloadWithChecksum attempts to download with checksum verification

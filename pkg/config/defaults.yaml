@@ -924,6 +924,7 @@ registry:
     openjdk17:
         name: openjdk
         repo: adoptium/temurin17-binaries
+        signature_key: adoptium
         mode: directory
         asset_patterns:
             darwin-amd64: OpenJDK17U-jdk_x64_mac_hotspot_{{.version | replaceAll "+" "_"}}.tar.gz
@@ -940,6 +941,7 @@ registry:
     openjdk11:
         name: openjdk
         repo: adoptium/temurin11-binaries
+        signature_key: adoptium
         mode: directory
         asset_patterns:
             darwin-amd64: OpenJDK11U-jdk_x64_mac_hotspot_{{.version | replaceAll "+" "_"}}.tar.gz
@@ -956,6 +958,7 @@ registry:
     openjdk8:
         name: openjdk
         repo: adoptium/temurin8-binaries
+        signature_key: adoptium
         mode: directory
         asset_patterns:
             darwin-amd64: OpenJDK8U-jdk_x64_mac_hotspot_{{.tag | strings.TrimPrefix "jdk" | strings.ReplaceAll "-" ""}}.tar.gz
@@ -975,6 +978,7 @@ registry:
     openjdk21:
         name: openjdk
         repo: adoptium/temurin21-binaries
+        signature_key: adoptium
         mode: directory
         asset_patterns:
             darwin-amd64: OpenJDK21U-jdk_x64_mac_hotspot_{{.version | replaceAll "+" "_"}}.tar.gz
@@ -991,6 +995,7 @@ registry:
     openjre:
         name: openjre
         repo: adoptium/temurin21-binaries
+        signature_key: adoptium
         mode: directory
         asset_patterns:
             darwin-amd64: OpenJDK21U-jre_x64_mac_hotspot_{{.version | replaceAll "+" "_"}}.tar.gz

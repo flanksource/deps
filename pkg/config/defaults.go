@@ -175,6 +175,10 @@ func mergePackage(defaultPkg, userPkg types.Package) types.Package {
 	if userPkg.URLTemplate != "" {
 		merged.URLTemplate = userPkg.URLTemplate
 	}
+	// The default key belongs to the default publisher, not to a replacement source.
+	if userPkg.SignatureKey != "" || merged.Repo != defaultPkg.Repo || merged.URLTemplate != defaultPkg.URLTemplate {
+		merged.SignatureKey = userPkg.SignatureKey
+	}
 	if userPkg.ChecksumFile != "" {
 		merged.ChecksumFile = userPkg.ChecksumFile
 	}

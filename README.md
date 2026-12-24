@@ -1186,6 +1186,19 @@ registry:
         .map(line, line.split(' ')[0])[0]
 ```
 
+#### Publisher Signature
+
+`signature_key` names a public key bundled with deps. The download must then match the detached OpenPGP signature at its own URL plus `.sig`, or the install fails:
+
+```yaml
+registry:
+  openjdk21:
+    repo: adoptium/temurin21-binaries
+    signature_key: adoptium
+```
+
+The built-in `openjdk*` and `openjre` packages use it. `--skip-checksum` skips this check too. If you replace the `repo` or `url_template` of a built-in package, set `signature_key` again to keep the check.
+
 ### Version Expression
 
 Custom version resolution:
