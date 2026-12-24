@@ -51,6 +51,8 @@ type Package struct {
 	ChecksumFile string `json:"checksum_file,omitempty" yaml:"checksum_file,omitempty"`
 	// ChecksumExpr is a CEL expression to extract checksums from file contents
 	ChecksumExpr string `json:"checksum_expr,omitempty" yaml:"checksum_expr,omitempty"`
+	// SignatureKey names the bundled public key that must have signed the download (see pkg/signature). The detached signature is read from the download URL plus ".sig".
+	SignatureKey string `json:"signature_key,omitempty" yaml:"signature_key,omitempty"`
 	// AssetsExpr is a CEL expression for JSON-based asset discovery (returns {url, checksum})
 	AssetsExpr string `json:"assets_expr,omitempty" yaml:"assets_expr,omitempty"`
 	// VersionCommand is the command to execute to get the installed version
