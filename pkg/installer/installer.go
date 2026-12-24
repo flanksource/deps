@@ -561,6 +561,12 @@ func (i *Installer) executePackageInstallation(ctx context.Context, name string,
 	}
 
 	if resolution.DownloadURL == "" {
+		if resolution.Package.SignatureKey != "" && !i.options.SkipChecksum {
+			if result != nil {
+				result.Status = types.InstallStatusFailed
+			}
+			return fmt.Errorf("package %s sets signature_key, which the %s manager cannot check", name, mgr.Name())
+		}
 		t.Infof("Installing %s@%s using %s", name, actualVersion, mgr.Name())
 
 		installOpts := types.InstallOptions{
@@ -1335,13 +1341,10 @@ func (i *Installer) resolveVersionConstraint(ctx context.Context, mgr manager.Pa
 // for a package with a signature_key, its publisher's signature.
 // --skip-checksum turns both off.
 func (i *Installer) downloadVerified(url, dest, checksumURL string, resolution *types.Resolution, t *task.Task) error {
-	if err := i.downloadWithChecksum(url, dest, checksumURL, resolution, t); err != nil {
-		return err
+	if resolution.Package.SignatureKey == "" || i.options.SkipChecksum {
+		return i.downloadWithChecksum(url, dest, checksumURL, resolution, t)
 	}
-	if i.options.SkipChecksum {
-		return nil
-	}
-	return i.verifySignature(url, dest, resolution.Package.SignatureKey, t)
+	return i.downloadSigned(url, dest, checksumURL, resolution, t)
 }
 
 // downloadWithChecksum attempts to download with checksum verification
