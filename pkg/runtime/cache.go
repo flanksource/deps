@@ -16,28 +16,32 @@ var (
 	cacheFilePath     string
 )
 
-func init() {
-	dir, err := xdg.CacheDir("deps", "runtimes.json")
+// openCache loads the cache on first use, so programs that only import this package need no cache directory.
+var openCache = sync.OnceValue(func() error {
+	file, err := xdg.CacheDir("deps", "runtimes.json")
 	if err != nil {
-		panic(err)
+		return err
 	}
-	cacheFilePath = dir
-	if err := loadCacheFromDisk(); err != nil {
-		panic(err)
-	}
-}
+	cacheFilePath = file
+	return loadCacheFromDisk()
+})
 
-// getCachedRuntime retrieves cached runtime info for a language
-func getCachedRuntime(language string) (*runtimeInfo, bool) {
+// getCachedRuntime retrieves cached runtime info for a language, or nil when there is none
+func getCachedRuntime(language string) (*runtimeInfo, error) {
+	if err := openCache(); err != nil {
+		return nil, err
+	}
 	runtimeCacheMutex.RLock()
 	defer runtimeCacheMutex.RUnlock()
 
-	info, exists := runtimeCache[language]
-	return info, exists
+	return runtimeCache[language], nil
 }
 
 // setCachedRuntime stores runtime info in cache and persists to disk
 func setCachedRuntime(language string, info *runtimeInfo) error {
+	if err := openCache(); err != nil {
+		return err
+	}
 	runtimeCacheMutex.Lock()
 	defer runtimeCacheMutex.Unlock()
 
@@ -47,6 +51,9 @@ func setCachedRuntime(language string, info *runtimeInfo) error {
 
 // invalidateCache removes a specific runtime from cache
 func invalidateCache(language string) error {
+	if err := openCache(); err != nil {
+		return err
+	}
 	runtimeCacheMutex.Lock()
 	defer runtimeCacheMutex.Unlock()
 

@@ -25,7 +25,11 @@ type runtimeDetector struct {
 // detectRuntime finds the runtime binary and extracts its version
 func (d *runtimeDetector) detectRuntime() (*runtimeInfo, error) {
 	// Check cache first
-	if info, exists := getCachedRuntime(d.language); exists {
+	info, err := getCachedRuntime(d.language)
+	if err != nil {
+		return nil, fmt.Errorf("open runtime cache: %w", err)
+	}
+	if info != nil {
 		// Validate cached path still exists
 		if _, err := os.Stat(info.Path); err == nil {
 			if d.task != nil {
@@ -58,7 +62,7 @@ func (d *runtimeDetector) detectRuntime() (*runtimeInfo, error) {
 	}
 
 	// Cache the result
-	info := &runtimeInfo{
+	info = &runtimeInfo{
 		Path:    binaryPath,
 		Version: runtimeVersion,
 	}
