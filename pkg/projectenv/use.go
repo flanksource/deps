@@ -22,6 +22,8 @@ type Options struct {
 	Config    *types.DepsConfig
 	Installer installer.InstallOptions
 	Output    io.Writer
+	// Only limits setup to these ecosystems: node, go, java or python. Empty sets up all the project uses.
+	Only []string
 }
 
 type Result struct {
@@ -79,6 +81,7 @@ func (e Environment) Path(base []string) string {
 
 type setup struct {
 	Options
+	only    ecosystems
 	project project
 	result  Result
 	// nodeEngine reads a published npm package version's engines.node.
@@ -92,6 +95,9 @@ func Use(ctx context.Context, opts Options) (Result, error) {
 	}
 	s, err := projectSetupFor(opts, project)
 	if err != nil {
+		return Result{}, err
+	}
+	if s.only, err = parseEcosystems(opts.Only); err != nil {
 		return Result{}, err
 	}
 	return s.withProjectLock(ctx, s.installWorkspace)
@@ -135,6 +141,25 @@ func (s *setup) withProjectLock(ctx context.Context, install func(context.Contex
 		return Result{}, err
 	}
 	return s.result, nil
+}
+
+func parseEcosystems(names []string) (ecosystems, error) {
+	var only ecosystems
+	for _, name := range names {
+		switch name {
+		case "node":
+			only |= nodeEcosystem
+		case "go":
+			only |= goEcosystem
+		case "java":
+			only |= mavenEcosystem | gradleEcosystem
+		case "python":
+			only |= pythonEcosystem
+		default:
+			return 0, fmt.Errorf("unknown ecosystem %q, want node, go, java or python", name)
+		}
+	}
+	return only, nil
 }
 
 func (s *setup) installWorkspace(ctx context.Context) error {
@@ -181,7 +206,7 @@ func (s *setup) installProject(ctx context.Context, covered ecosystems) error {
 		}},
 		{pythonEcosystem, s.project.python, s.installPython},
 	} {
-		if step.present && step.kind&covered != step.kind {
+		if step.present && step.kind&covered != step.kind && (s.only == 0 || s.only&step.kind != 0) {
 			if err := step.install(ctx); err != nil {
 				return err
 			}

@@ -22,6 +22,7 @@ func init() {
 
 func newUseCommand() *cobra.Command {
 	var asJSON, asShell bool
+	var only []string
 	cmd := &cobra.Command{
 		Use:   "use [directory]",
 		Short: "Install project dependencies and open a shell",
@@ -36,7 +37,7 @@ func newUseCommand() *cobra.Command {
 				task.SetNoProgress(true)
 			}
 			result, err := projectenv.Use(cmd.Context(), projectenv.Options{
-				Directory: directory, Config: GetDepsConfig(), Installer: newCLIInstaller().GetOptions(), Output: cmd.ErrOrStderr(),
+				Directory: directory, Config: GetDepsConfig(), Installer: newCLIInstaller().GetOptions(), Output: cmd.ErrOrStderr(), Only: only,
 			})
 			if err != nil {
 				return err
@@ -46,6 +47,7 @@ func newUseCommand() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Export tool versions and environment changes as JSON")
 	cmd.Flags().BoolVar(&asShell, "shell", false, "Export environment changes as Bash or Zsh commands")
+	cmd.Flags().StringSliceVar(&only, "only", nil, "Set up only these ecosystems: node, go, java or python")
 	cmd.MarkFlagsMutuallyExclusive("json", "shell")
 	return cmd
 }
