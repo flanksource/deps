@@ -87,6 +87,35 @@ var _ = Describe("project environment discovery", func() {
 		Expect(projects[1].covered).To(Equal(goEcosystem))
 	})
 
+	DescribeTable("limits setup to the chosen ecosystems",
+		func(only []string, want ecosystems, problem string) {
+			got, err := parseEcosystems(only)
+			if problem != "" {
+				Expect(err).To(MatchError(ContainSubstring(problem)))
+				return
+			}
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(Equal(want))
+		},
+		Entry("all by default", nil, ecosystems(0), ""),
+		Entry("one", []string{"go"}, goEcosystem, ""),
+		Entry("Java, by either build tool", []string{"java", "node"}, mavenEcosystem|gradleEcosystem|nodeEcosystem, ""),
+		Entry("an unknown one", []string{"rust"}, ecosystems(0), `unknown ecosystem "rust"`),
+	)
+
+	It("skips the package install of a project that is also a Go module", func(ctx SpecContext) {
+		root := GinkgoT().TempDir()
+		fixture(root, "go.mod", "module example.com/app\n")
+		// An unsupported manager fails Node setup, so success shows that it did not run.
+		fixture(root, "package.json", `{"packageManager":"yarn@4.0.0"}`)
+		p, err := discover(root)
+		Expect(err).NotTo(HaveOccurred())
+		s := &setup{project: p, only: pythonEcosystem}
+		Expect(s.installProject(ctx, 0)).To(Succeed())
+		s.only = nodeEcosystem
+		Expect(s.installProject(ctx, 0)).To(MatchError(ContainSubstring("unsupported package manager")))
+	})
+
 	DescribeTable("selects development installs",
 		func(manager string, locked bool, expected []string) {
 			Expect(nodeInstallArgs(manager, locked)).To(Equal(expected))
