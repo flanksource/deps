@@ -81,6 +81,9 @@ func loadCacheFromDisk() error {
 	if err := json.Unmarshal(data, &runtimeCache); err != nil {
 		return fmt.Errorf("failed to parse cache file: %w", err)
 	}
+	if runtimeCache == nil { // the file holds null
+		runtimeCache = make(map[string]*runtimeInfo)
+	}
 
 	return nil
 }
