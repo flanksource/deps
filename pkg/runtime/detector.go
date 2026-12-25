@@ -146,6 +146,11 @@ func (d *runtimeDetector) checkVersionConstraint(runtimeVersion, constraint stri
 
 // findOrInstallRuntime finds an existing runtime or installs it if needed
 func (d *runtimeDetector) findOrInstallRuntime(constraint string) (*runtimeInfo, error) {
+	// An unusable cache says nothing about whether the runtime is installed
+	if err := openCache(); err != nil {
+		return nil, fmt.Errorf("open runtime cache: %w", err)
+	}
+
 	// Try to detect existing runtime
 	info, err := d.detectRuntime()
 	if err == nil {
