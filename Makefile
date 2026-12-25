@@ -152,6 +152,11 @@ endef
 
 .PHONY: release
 release: binaries
+	$(MAKE) package
+
+# Packages what is in .bin/, without building it again.
+.PHONY: package
+package:
 	mkdir -p .release
 	rm -f .release/$(NAME)-linux-* .release/$(NAME)-darwin-* .release/$(NAME)-windows-* .release/$(NAME) .release/$(NAME).exe
 	$(call archive_binaries,$(NAME),.bin/$(NAME)-linux-* .bin/$(NAME)-darwin-* .bin/$(NAME)-windows-*)

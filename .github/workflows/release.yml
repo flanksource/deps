@@ -24,6 +24,7 @@ jobs:
     needs: create-release
     permissions:
       contents: write
+      id-token: write # signs in to Azure to sign the Windows binary
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -35,10 +36,19 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: true
 
-      - name: Build release assets
-        run: make release
+      - name: Build binaries
+        run: make binaries
         env:
           VERSION: ${{ needs.create-release.outputs.version }}
+
+      # Before packaging, so that the zip and the checksums are of the signed file.
+      - uses: flanksource/action-workflows/actions/sign-windows@4949b7f87b0014fb3f66e1a3b2972c466aa119b2 # flanksource/action-workflows#27
+        with:
+          config: ${{ vars.WINDOWS_SIGNING }}
+          files: .bin/*.exe
+
+      - name: Package release assets
+        run: make package
 
       - name: Upload binaries to draft release
         env:
