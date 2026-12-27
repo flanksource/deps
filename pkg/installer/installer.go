@@ -898,12 +898,17 @@ func (i *Installer) verifyInstalledArtifact(pkg types.Package, finalPath string,
 		return nil
 	}
 
-	// Leaving the rejected file at the target path is what turns a bad asset into a
-	// loop: the next run finds a broken binary, cannot read its version, and reinstalls.
-	if removeErr := os.Remove(finalPath); removeErr != nil && !os.IsNotExist(removeErr) {
-		return fmt.Errorf("%s: %w (and %s could not be removed: %v)", pkg.Name, err, finalPath, removeErr)
+	return discardRejected(finalPath, fmt.Errorf("%s: %w", pkg.Name, err))
+}
+
+// discardRejected removes a file that failed verification and returns why it did.
+// Left at the target path, a bad asset turns into a loop, where the next run cannot
+// read its version and reinstalls, or is run by whoever accepts any installed version.
+func discardRejected(path string, reason error) error {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("%w (and %s could not be removed: %v)", reason, path, err)
 	}
-	return fmt.Errorf("%s: %w", pkg.Name, err)
+	return reason
 }
 
 // finalizeInstallation makes the binary executable and reports success.
@@ -941,7 +946,20 @@ func (i *Installer) finalizeInstallation(resolvedVersion, finalPath string, pkg 
 		}
 	}
 
-	// Verify installed version matches expected
+	if err := i.verifyInstalledVersion(resolvedVersion, finalPath, pkg, t); err != nil {
+		if pkg.Mode != "directory" && filepath.Dir(finalPath) == filepath.Clean(i.options.BinDir) {
+			return discardRejected(finalPath, err)
+		}
+		return err
+	}
+
+	t.SetDescription(fmt.Sprintf("Installed to %s", finalPath))
+
+	return nil
+}
+
+// verifyInstalledVersion rejects an install that reports another version than expected.
+func (i *Installer) verifyInstalledVersion(resolvedVersion, finalPath string, pkg types.Package, t *task.Task) error {
 	// Skip for: cross-platform installs (can't execute), version aliases (nothing concrete to compare)
 	isCrossPlatform := (i.options.OSOverride != "" && i.options.OSOverride != runtime.GOOS) ||
 		(i.options.ArchOverride != "" && i.options.ArchOverride != runtime.GOARCH)
@@ -997,8 +1015,6 @@ func (i *Installer) finalizeInstallation(resolvedVersion, finalPath string, pkg 
 			}
 		}
 	}
-
-	t.SetDescription(fmt.Sprintf("Installed to %s", finalPath))
 
 	return nil
 }

@@ -179,7 +179,8 @@ const versionAny = "any"
 // primary package. pkgName defaults to the service's registry key.
 //
 // Starting a service is not an upgrade: without Opts.Update an installed
-// artifact is used as-is, so start stays offline and fast. A version supplied
+// artifact is used as-is, so start stays offline and fast. Only one in BinDir
+// counts: a copy elsewhere on PATH still takes a download. A version supplied
 // on this invocation is always honoured; one replayed from persisted start
 // options is not a reason to go back to the network.
 func installServicePackages(ctx context.Context, svc *ServiceContext, pkgName string, extra ...string) error {
@@ -247,7 +248,11 @@ func installToBinDir(ctx context.Context, name, version string, opts ...deps.Ins
 			return result, nil
 		}
 	}
-	return deps.InstallWithContext(ctx, name, "latest", opts...)
+	installed, err := deps.InstallWithContext(ctx, name, "latest", opts...)
+	if err != nil {
+		return nil, fmt.Errorf("services run %s from %s, not from PATH, and it could not be installed there: %w", name, result.BinDir, err)
+	}
+	return installed, nil
 }
 
 // existingAppDir locates an installed directory-mode package, covering both

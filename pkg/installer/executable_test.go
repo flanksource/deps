@@ -2,6 +2,7 @@ package installer
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -101,6 +102,21 @@ var _ = Describe("verifyInstalledArtifact", func() {
 		err := New().verifyInstalledArtifact(declared, path, &types.Resolution{Package: resolved})
 
 		Expect(err).ToNot(HaveOccurred())
+	})
+})
+
+var _ = Describe("installing a binary that reports another version", func() {
+	It("fails the install and leaves nothing behind at the target path", func() {
+		dir := GinkgoT().TempDir()
+		path := filepath.Join(dir, "tool")
+		Expect(os.WriteFile(path, []byte("#!/bin/sh\necho 1.0.0\n"), 0o755)).To(Succeed())
+		pkg := types.Package{Name: "tool", VersionCommand: "--version", VersionRegex: `(\d+\.\d+\.\d+)`}
+
+		err := New(WithBinDir(dir)).finalizeInstallation("2.0.0", path, pkg, &task.Task{})
+
+		var mismatch *VersionMismatchError
+		Expect(errors.As(err, &mismatch)).To(BeTrue(), "%v", err)
+		Expect(path).ToNot(BeAnExistingFile())
 	})
 })
 
