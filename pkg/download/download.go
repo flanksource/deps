@@ -401,22 +401,14 @@ func Download(url, dest string, t *task.Task, opts ...DownloadOption) error {
 
 		// If we have a checksum, validate cached file
 		if config.expectedChecksum != "" {
-			// Always parse to strip any prefix (e.g., "sha256:") from the checksum value
-			var checksumType checksum.HashType
-			var err error
-			config.expectedChecksum, checksumType, err = checksum.ParseChecksumWithType(config.expectedChecksum)
-			if err == nil {
-				// Only override checksumType if it wasn't already set
-				if config.checksumType == "" {
-					config.checksumType = string(checksumType)
-				} else {
-					checksumType = checksum.HashType(config.checksumType)
-				}
-			} else {
-				// If parsing failed but checksumType is already set, use it
-				if config.checksumType != "" {
-					checksumType = checksum.HashType(config.checksumType)
-				}
+			// config keeps the typed checksum, because a mismatch falls through to a
+			// fresh download that parses it again.
+			expectedChecksum, checksumType, err := checksum.ParseChecksumWithType(config.expectedChecksum)
+			if err != nil {
+				expectedChecksum = config.expectedChecksum
+			}
+			if config.checksumType != "" {
+				checksumType = checksum.HashType(config.checksumType)
 			}
 
 			// Validate cached file checksum
@@ -429,7 +421,7 @@ func Download(url, dest string, t *task.Task, opts ...DownloadOption) error {
 						_, _ = io.Copy(hasher, f)
 						actualChecksum := fmt.Sprintf("%x", hasher.Sum(nil))
 
-						if actualChecksum == config.expectedChecksum {
+						if actualChecksum == expectedChecksum {
 							if err := cache.CopyFromCache(cachePath, dest); err != nil {
 								if t != nil {
 									t.V(3).Infof("Failed to copy from cache, will re-download: %v", err)
@@ -441,7 +433,7 @@ func Download(url, dest string, t *task.Task, opts ...DownloadOption) error {
 									if len(checksumDisplay) > 16 {
 										checksumDisplay = checksumDisplay[:16] + "..."
 									}
-									t.Infof("✓ Checksum verified: %s:%s (cached)", config.checksumType, checksumDisplay)
+									t.Infof("✓ Checksum verified: %s:%s (cached)", checksumType, checksumDisplay)
 									t.SetDescription(fmt.Sprintf("Copied from cache (%s)", utils.FormatBytes(0)))
 								}
 								return nil
@@ -578,6 +570,9 @@ func Download(url, dest string, t *task.Task, opts ...DownloadOption) error {
 	if config.expectedChecksum != "" {
 		var err error
 		// Always parse to strip any prefix (e.g., "sha256:") from the checksum value
+		if config.checksumType != "" && !strings.Contains(config.expectedChecksum, ":") {
+			config.expectedChecksum = config.checksumType + ":" + config.expectedChecksum
+		}
 		config.expectedChecksum, checksumType, err = checksum.ParseChecksumWithType(config.expectedChecksum)
 		if err != nil {
 			return fmt.Errorf("invalid checksum format: %w", err)
