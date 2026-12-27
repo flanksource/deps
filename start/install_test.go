@@ -36,8 +36,10 @@ func (m *stubManager) Resolve(_ context.Context, pkg types.Package, version stri
 }
 
 var _ = Describe("installing the programs of a service", func() {
-	const downloaded, existing = "#!/bin/sh\necho 1.2.3\n", "#!/bin/sh\necho 0.9.0\n"
+	const existing = "#!/bin/sh\necho 0.9.0\n"
 	var (
+		downloaded      string
+		server          *httptest.Server
 		packages        *stubManager
 		binDir, pathDir string
 		svc             *ServiceContext
@@ -59,7 +61,8 @@ var _ = Describe("installing the programs of a service", func() {
 		GinkgoT().Setenv("HOME", home)
 		GinkgoT().Setenv("PATH", pathDir+":/usr/bin:/bin")
 
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(downloaded)) }))
+		downloaded = "#!/bin/sh\necho 1.2.3\n"
+		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(downloaded)) }))
 		DeferCleanup(server.Close)
 		packages = &stubManager{url: server.URL}
 		manager.GetGlobalRegistry().Register(packages)
@@ -99,12 +102,31 @@ var _ = Describe("installing the programs of a service", func() {
 		Expect(contentOf("stub-store")).To(Equal(existing))
 		Expect(packages.resolved).To(BeZero())
 	})
+
+	It("does not start a download that was rejected, however often it is tried", func() {
+		write(pathDir, "stub-server")
+		downloaded = "#!/bin/sh\necho 0.1.0\n"
+
+		for range 2 {
+			Expect(installServicePackages(context.Background(), svc, "")).To(MatchError(ContainSubstring("0.1.0")))
+		}
+	})
+
+	It("says why it needs a download when the program is on PATH", func() {
+		write(pathDir, "stub-server")
+		server.Close()
+
+		Expect(installServicePackages(context.Background(), svc, "")).To(MatchError(ContainSubstring(
+			"services run stub-server from " + binDir + ", not from PATH, and it could not be installed there")))
+	})
 })
 
 var _ = Describe("kube-apiserver live", Label("integration"), func() {
+	freePorts := func() Option { return WithPorts(map[string]int{"api": freePort(), "etcd": freePort()}) }
+
 	It("answers as soon as it is ready", func() {
 		ctx := context.Background()
-		opts := []Option{WithStateDir(GinkgoT().TempDir()), WithRuntime(RuntimeBinary), WithWaitTimeout(3 * time.Minute)}
+		opts := []Option{WithStateDir(GinkgoT().TempDir()), WithRuntime(RuntimeBinary), freePorts(), WithWaitTimeout(3 * time.Minute)}
 		instance, err := Start(ctx, "kube-apiserver", opts...)
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(func() { Expect(Stop(ctx, "kube-apiserver", opts...)).To(Succeed()) })
@@ -126,7 +148,7 @@ var _ = Describe("kube-apiserver live", Label("integration"), func() {
 		Expect(os.WriteFile(filepath.Join(binDir, "etcd"), []byte("#!/bin/sh\nexit 1\n"), 0o755)).To(Succeed())
 		GinkgoT().Setenv("HOME", home)
 
-		opts := []Option{WithStateDir(GinkgoT().TempDir()), WithRuntime(RuntimeBinary)}
+		opts := []Option{WithStateDir(GinkgoT().TempDir()), WithRuntime(RuntimeBinary), freePorts()}
 		DeferCleanup(func() { _ = Stop(context.Background(), "kube-apiserver", opts...) })
 		_, err := Start(context.Background(), "kube-apiserver", opts...)
 		Expect(err).To(MatchError(ContainSubstring("process exited before becoming ready")))
