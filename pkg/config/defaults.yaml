@@ -299,6 +299,54 @@ registry:
             linux-amd64: kind-linux-amd64
             linux-arm64: kind-linux-arm64
             windows-amd64: kind-windows-amd64
+    k3d:
+        repo: k3d-io/k3d
+        asset_patterns:
+            darwin-amd64: k3d-darwin-amd64
+            darwin-arm64: k3d-darwin-arm64
+            linux-amd64: k3d-linux-amd64
+            linux-arm64: k3d-linux-arm64
+            windows-amd64: k3d-windows-amd64.exe
+        checksum_file: checksums.txt
+        version_command: version
+        version_regex: 'k3d version v?(\d+\.\d+\.\d+)'
+
+    # No checksum file is published; downloads are checked against the GitHub asset digest.
+    zizmor:
+        repo: zizmorcore/zizmor
+        asset_patterns:
+            darwin-amd64: zizmor-x86_64-apple-darwin.tar.gz
+            darwin-arm64: zizmor-aarch64-apple-darwin.tar.gz
+            linux-amd64: zizmor-x86_64-unknown-linux-gnu.tar.gz
+            linux-arm64: zizmor-aarch64-unknown-linux-gnu.tar.gz
+            windows-amd64: zizmor-x86_64-pc-windows-msvc.zip
+        version_command: --version
+        version_regex: 'zizmor v?(\d+\.\d+\.\d+)'
+
+    actionlint:
+        repo: rhysd/actionlint
+        asset_patterns:
+            darwin-amd64: actionlint_{{.version}}_darwin_amd64.tar.gz
+            darwin-arm64: actionlint_{{.version}}_darwin_arm64.tar.gz
+            linux-amd64: actionlint_{{.version}}_linux_amd64.tar.gz
+            linux-arm64: actionlint_{{.version}}_linux_arm64.tar.gz
+            windows-amd64: actionlint_{{.version}}_windows_amd64.zip
+            windows-arm64: actionlint_{{.version}}_windows_arm64.zip
+        checksum_file: actionlint_{{.version}}_checksums.txt
+        version_command: --version
+        version_regex: '(\d+\.\d+\.\d+)'
+
+    repomap:
+        repo: flanksource/repomap
+        asset_patterns:
+            darwin-amd64: repomap-darwin-amd64
+            darwin-arm64: repomap-darwin-arm64
+            linux-amd64: repomap-linux-amd64
+            linux-arm64: repomap-linux-arm64
+        checksum_file: checksums.txt
+        version_command: version
+        version_regex: 'v?(\d+\.\d+\.\d+)'
+
     helmfile:
         name: helmfile
 
