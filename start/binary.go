@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	osexec "os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -201,7 +202,7 @@ func installServicePackages(ctx context.Context, svc *ServiceContext, pkgName st
 		deps.WithBinDir(filepath.Join(home, ".deps", "bin")),
 		deps.WithAppDir(appRoot),
 	}
-	result, err := deps.InstallWithContext(ctx, pkgName, version, opts...)
+	result, err := installToBinDir(ctx, pkgName, version, opts...)
 	if err != nil {
 		return fmt.Errorf("failed to install %s: %w", pkgName, err)
 	}
@@ -226,11 +227,27 @@ func installServicePackages(ctx context.Context, svc *ServiceContext, pkgName st
 		if svc.Opts.Update {
 			required = "latest"
 		}
-		if _, err := deps.InstallWithContext(ctx, name, required, opts...); err != nil {
+		if _, err := installToBinDir(ctx, name, required, opts...); err != nil {
 			return fmt.Errorf("failed to install required package %s: %w", name, err)
 		}
 	}
 	return nil
+}
+
+// installToBinDir installs a package where the commands of services run it from.
+// versionAny is satisfied by a copy anywhere on PATH, which {{.binDir}} does not
+// reach, so such a program is installed all the same.
+func installToBinDir(ctx context.Context, name, version string, opts ...deps.InstallOption) (*deps.InstallResult, error) {
+	result, err := deps.InstallWithContext(ctx, name, version, opts...)
+	if err != nil || version != versionAny || result.Status != deps.InstallStatusAlreadyInstalled || result.Package.Mode == "directory" {
+		return result, err
+	}
+	for _, binary := range []string{name, result.Package.BinaryName} {
+		if _, err := osexec.LookPath(filepath.Join(result.BinDir, binary)); err == nil {
+			return result, nil
+		}
+	}
+	return deps.InstallWithContext(ctx, name, "latest", opts...)
 }
 
 // existingAppDir locates an installed directory-mode package, covering both
