@@ -41,7 +41,8 @@ services:
         ports: [{name: api, port: 6443}, {name: etcd, port: 2379}]
         credentials: {username: admin}
         url: "https://{{.host}}"
-        health: {port: api, timeout: 60s}
+        # Its port accepts connections before it has reached etcd, without which it exits.
+        health: {stdout_match: Serving securely on, timeout: 60s}
         binary:
             requires: [etcd]
             files:
