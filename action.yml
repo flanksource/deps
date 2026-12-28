@@ -56,7 +56,7 @@ runs:
 
     - name: Restore deps binary cache
       id: cache-deps
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: |
           ${{ steps.cache-paths.outputs.deps-bin }}/deps
@@ -67,7 +67,7 @@ runs:
 
     - name: Restore tools cache
       id: cache-tools
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         # Installed tools only: a started service's state under services/ belongs to the run that
         # started it, and a later run restoring it takes another process with its PID for it.
